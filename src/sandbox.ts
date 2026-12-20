@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { JsonObject, JsonValue, ToolAnnotations, ToolEvidenceKind, ToolRiskLevel } from "@future-agi/omega-core";
 
 /** Project root: the folder above `src/`. */
-const PROJECT_ROOT = fileURLToPath(new URL("..", import.meta.url));
+export const PROJECT_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** Default sandbox: `<project>/sample-target`, overridden by env `FTH_SANDBOX_ROOT`. */
 export function defaultSandboxRoot(): string {
@@ -48,7 +48,7 @@ function samePathKey(value: string): string {
   return caseInsensitive ? value.toLowerCase() : value;
 }
 
-function isInside(root: string, candidate: string): boolean {
+export function isInside(root: string, candidate: string): boolean {
   const rel = path.relative(samePathKey(root), samePathKey(candidate));
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }

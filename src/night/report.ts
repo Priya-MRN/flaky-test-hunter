@@ -1,0 +1,136 @@
+import type { TestStats } from './classify.js';
+import type { LedgerEntry } from './ledger.js';
+import type { InfraError } from './suite.js';
+
+/** What the ledger says about the fix for one test file. */
+export interface FixView {
+  fixKey: string;
+  file: string;
+  category: string;
+  source: string;
+  state: string;
+  branch?: string;
+  note?: string;
+}
+
+export interface CycleInfraError extends InfraError {
+  cycleId: string;
+}
+
+export interface ReportInput {
+  title: string;
+  /** Cycles the numbers cover. */
+  cycles: readonly string[];
+  tests: readonly TestStats[];
+  ledger: readonly LedgerEntry[];
+  infraErrors: readonly CycleInfraError[];
+}
+
+export const SUMMARY_MAX_CHARS = 600;
+const ASSERTION_MAX_CHARS = 300;
+
+function record(data: unknown): Record<string, unknown> {
+  return typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/** Latest state per fix key, joined with what was planned and done for it. */
+export function fixViews(entries: readonly LedgerEntry[]): FixView[] {
+  const views = new Map<string, FixView>();
+  for (const entry of entries) {
+    const data = record(entry.data);
+    const previous = views.get(entry.fixKey);
+    const view: FixView = previous ?? {
+      fixKey: entry.fixKey,
+      file: text(data.file) ?? '',
+      category: text(data.category) ?? '',
+      source: text(data.source) ?? 'heuristic',
+      state: entry.state,
+    };
+    view.state = entry.state;
+    view.file ||= text(data.file) ?? '';
+    view.category ||= text(data.category) ?? '';
+    if (entry.state === 'planned') view.source = text(data.source) ?? view.source;
+    view.branch = text(data.branch) ?? view.branch;
+    view.note = text(data.reason) ?? text(data.explanation) ?? view.note;
+    views.set(entry.fixKey, view);
+  }
+  return [...views.values()];
+}
+
+function percent(rate: number): string {
+  return `${Math.round(rate * 100)}%`;
+}
+
+function cell(value: string): string {
+  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+/** The failing assertion's first lines, short enough for a list item. */
+export function assertionOf(error: string | undefined): string {
+  const lines = (error ?? '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '');
+  const joined = lines.slice(0, 3).join(' / ');
+  return joined.length > ASSERTION_MAX_CHARS ? `${joined.slice(0, ASSERTION_MAX_CHARS - 1)}…` : joined || 'no error message';
+}
+
+function fixFor(views: readonly FixView[], test: TestStats): FixView | undefined {
+  const matching = views.filter((view) => view.file === test.file);
+  return matching[matching.length - 1];
+}
+
+function countBy(tests: readonly TestStats[], kind: TestStats['kind']): number {
+  return tests.filter((test) => test.kind === kind).length;
+}
+
+export function renderReport(input: ReportInput): string {
+  const views = fixViews(input.ledger);
+  const flaky = input.tests.filter((test) => test.kind === 'flaky');
+  const broken = input.tests.filter((test) => test.kind === 'broken');
+  const lines = [
+    `# ${input.title}`,
+    '',
+    `Cycles: ${input.cycles.join(', ') || 'none'}.`,
+    `Tests: ${input.tests.length} (stable ${countBy(input.tests, 'stable')}, flaky ${flaky.length}, broken ${broken.length}). ` +
+      `Infrastructure errors: ${input.infraErrors.length} (not counted as test failures).`,
+    '',
+    '## Flaky tests',
+    '',
+  ];
+  if (flaky.length === 0) lines.push('None.');
+  else {
+    lines.push('| Test | Flake rate | Category | Source | Fix branch | Verdict |', '|---|---|---|---|---|---|');
+    for (const test of flaky) {
+      const fix = fixFor(views, test);
+      lines.push(
+        `| ${cell(test.id)} | ${percent(test.failRate)} (${test.fails}/${test.runs}) | ${fix?.category || 'not planned'} | ${fix?.source ?? '-'} | ${fix?.branch ?? '-'} | ${fix?.state ?? '-'} |`,
+      );
+    }
+  }
+  lines.push('', '## Needs a human: real bug', '');
+  if (broken.length === 0) lines.push('None.');
+  for (const test of broken) {
+    const note = fixFor(views, test)?.note;
+    lines.push(`- \`${test.id}\` fails ${test.fails}/${test.runs}: ${assertionOf(test.sampleError)}${note ? `. ${note}` : ''}`);
+  }
+  lines.push('', '## Infrastructure errors (not test failures)', '');
+  if (input.infraErrors.length === 0) lines.push('None.');
+  for (const error of input.infraErrors) lines.push(`- cycle ${error.cycleId}, run ${error.run}, \`${error.file}\`: ${error.reason}`);
+  return `${lines.join('\n')}\n`;
+}
+
+/** A plain one-paragraph summary, at most {@link SUMMARY_MAX_CHARS} characters. */
+export function summarize(input: ReportInput): string {
+  const views = fixViews(input.ledger);
+  const state = (name: string) => views.filter((view) => view.state === name).length;
+  const flaky = input.tests.filter((test) => test.kind === 'flaky').map((test) => `${test.file} ${percent(test.failRate)}`);
+  const broken = [...new Set(input.tests.filter((test) => test.kind === 'broken').map((test) => test.file))];
+  const summary =
+    `${input.title}: ${input.tests.length} tests over ${input.cycles.length} cycle(s). ` +
+    `Flaky: ${flaky.join(', ') || 'none'}. Needs a human (real bug): ${broken.join(', ') || 'none'}. ` +
+    `Fixes: ${state('verified')} verified, ${state('reverted')} reverted, ${state('applied')} awaiting verification, ${state('skipped')} skipped. ` +
+    `Infrastructure errors: ${input.infraErrors.length}.`;
+  return summary.length > SUMMARY_MAX_CHARS ? `${summary.slice(0, SUMMARY_MAX_CHARS - 1)}…` : summary;
+}

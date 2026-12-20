@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: slugify lowercases and hyphenates words
+ok 1 - slugify lowercases and hyphenates words
+  ---
+  duration_ms: 1.6858
+  type: 'test'
+  ...
+# Subtest: slugify strips accents and punctuation
+ok 2 - slugify strips accents and punctuation
+  ---
+  duration_ms: 0.3591
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 209.2585
