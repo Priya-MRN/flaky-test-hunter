@@ -21,7 +21,7 @@ A personal learning project (not JKZ/PSC work, so no Jira ticket). It is an Omeg
 | Tools | All four in `tools.ts` (`terminal_exec`, `terminal_read`, `terminal_write`, `terminal_list`) are still **stubs**: they return "stubbed" and do nothing. |
 | Evals | `omega.eval.json` still checks for the text "Echo:", so every case will fail with the real model. Not run. |
 | Workflow | One step: input → agent → output. |
-| Git | **No commits yet.** Every file is untracked; the GitHub repo is empty. Nothing pushed. |
+| Git | First commit `85df2fa` pushed to `main` on 2026-12-20. Repo is **public**, MIT licence. |
 | First-run posture | 82%. "Proof gates" and "Release packet" still need review. |
 
 ## Gotchas

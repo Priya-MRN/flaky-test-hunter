@@ -1,0 +1,10 @@
+{
+  "name": "flaky-hunter-sample-target",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Small test suite with stable, flaky, and broken tests for the Flaky Test Hunter agent.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
