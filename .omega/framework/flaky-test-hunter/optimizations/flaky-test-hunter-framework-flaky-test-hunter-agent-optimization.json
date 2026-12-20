@@ -1,0 +1,38 @@
+{
+  "candidates": [
+    {
+      "description": "Baseline candidate generated from a code-first Omega agent.",
+      "id": "flaky-test-hunter-baseline",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "agentId": "flaky-test-hunter",
+            "bundleId": "flaky-test-hunter-framework",
+            "role": "baseline"
+          }
+        }
+      },
+      "spec": "../agents/flaky-test-hunter.json"
+    }
+  ],
+  "constraints": {
+    "maxFailedScenarios": 0,
+    "maxFailedSuites": 0,
+    "minImprovement": 0,
+    "minScore": 1,
+    "requireAllPassed": true
+  },
+  "evalSuites": [
+    "../evals/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.json"
+  ],
+  "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization",
+  "metadata": {
+    "omega": {
+      "framework": {
+        "agentId": "flaky-test-hunter",
+        "bundleId": "flaky-test-hunter-framework",
+        "optimizer": "agent"
+      }
+    }
+  }
+}

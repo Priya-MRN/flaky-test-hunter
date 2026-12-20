@@ -1,0 +1,437 @@
+{
+  "files": [
+    {
+      "artifactId": "agent_spec_flaky-test-hunter-json",
+      "fingerprint": "fnv1a64:d293ec6e327f5ecf",
+      "id": "flaky-test-hunter",
+      "kind": "agent_spec",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "flaky-test-hunter",
+            "kind": "agent_spec"
+          }
+        }
+      },
+      "path": ".omega/framework/flaky-test-hunter/agents/flaky-test-hunter.json",
+      "uri": "omega://framework/flaky-test-hunter-framework/agents/flaky-test-hunter.json"
+    },
+    {
+      "artifactId": "workflow_flaky-test-hunter-workflow-json",
+      "fingerprint": "fnv1a64:1463a7709b3886cb",
+      "id": "flaky-test-hunter-workflow",
+      "kind": "workflow",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "flaky-test-hunter-workflow",
+            "kind": "workflow"
+          }
+        }
+      },
+      "path": ".omega/framework/flaky-test-hunter/workflows/flaky-test-hunter-workflow.json",
+      "uri": "omega://framework/flaky-test-hunter-framework/workflows/flaky-test-hunter-workflow.json"
+    },
+    {
+      "artifactId": "eval_flaky-test-hunter-framework-flaky-test-hunter-agent-eval-json",
+      "fingerprint": "fnv1a64:12cfc6d25e9ed343",
+      "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-eval",
+      "kind": "eval_suite",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-eval",
+            "kind": "eval_suite"
+          }
+        }
+      },
+      "path": ".omega/framework/flaky-test-hunter/evals/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.json",
+      "uri": "omega://framework/flaky-test-hunter-framework/evals/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.json"
+    },
+    {
+      "artifactId": "eval_flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval-json",
+      "fingerprint": "fnv1a64:92d114b8d597f2cb",
+      "id": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval",
+      "kind": "workflow_eval_suite",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval",
+            "kind": "workflow_eval_suite"
+          }
+        }
+      },
+      "path": ".omega/framework/flaky-test-hunter/workflow-evals/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.json",
+      "uri": "omega://framework/flaky-test-hunter-framework/workflow-evals/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.json"
+    },
+    {
+      "artifactId": "custom_flaky-test-hunter-framework-flaky-test-hunter-agent-optimization-json",
+      "fingerprint": "fnv1a64:2cf52fbc79effd79",
+      "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization",
+      "kind": "agent_optimization_plan",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization",
+            "kind": "agent_optimization_plan"
+          }
+        }
+      },
+      "path": ".omega/framework/flaky-test-hunter/optimizations/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.json",
+      "uri": "omega://framework/flaky-test-hunter-framework/optimizations/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.json"
+    },
+    {
+      "artifactId": "custom_flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization-json",
+      "fingerprint": "fnv1a64:15a5d65c673ebd22",
+      "id": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization",
+      "kind": "workflow_optimization_plan",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "contentType": "application/json",
+            "id": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization",
+            "kind": "workflow_optimization_plan"
+          }
+        }
+      },
+      "path": ".omega/framework/flaky-test-hunter/optimizations/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.json",
+      "uri": "omega://framework/flaky-test-hunter-framework/optimizations/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.json"
+    }
+  ],
+  "id": "flaky-test-hunter-framework",
+  "metadata": {
+    "category": "engineering",
+    "omega": {
+      "framework": {
+        "agents": 1,
+        "bundleId": "flaky-test-hunter-framework",
+        "evalSuites": 1,
+        "files": 6,
+        "manifest": "omega.framework",
+        "optimizationPlans": 2,
+        "releaseArtifacts": 6,
+        "releaseCommandPlan": {
+          "bundleId": "flaky-test-hunter-framework",
+          "command": "omega",
+          "commands": [
+            {
+              "args": [
+                "omega",
+                "framework",
+                "check",
+                ".omega/framework/flaky-test-hunter/omega.framework.json",
+                "--json"
+              ],
+              "id": "flaky-test-hunter-framework-framework-check",
+              "label": "Check framework bundle",
+              "metadata": {
+                "bundleId": "flaky-test-hunter-framework",
+                "kind": "framework_check"
+              },
+              "produces": [
+                ".omega/framework/flaky-test-hunter-framework.framework-check.json"
+              ],
+              "stdoutPath": ".omega/framework/flaky-test-hunter-framework.framework-check.json"
+            },
+            {
+              "args": [
+                "omega",
+                "eval",
+                "--spec",
+                ".omega/framework/flaky-test-hunter/agents/flaky-test-hunter.json",
+                "--suite",
+                ".omega/framework/flaky-test-hunter/evals/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/flaky-test-hunter/agents/flaky-test-hunter.json",
+                ".omega/framework/flaky-test-hunter/evals/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.json"
+              ],
+              "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-eval-eval",
+              "label": "Run agent eval flaky-test-hunter-framework-flaky-test-hunter-agent-eval",
+              "metadata": {
+                "agentId": "flaky-test-hunter",
+                "bundleId": "flaky-test-hunter-framework",
+                "evalSuiteId": "flaky-test-hunter-framework-flaky-test-hunter-agent-eval",
+                "kind": "agent_eval"
+              },
+              "produces": [
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.eval.json"
+              ],
+              "stdoutPath": ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.eval.json"
+            },
+            {
+              "args": [
+                "omega",
+                "workflow",
+                "eval",
+                ".omega/framework/flaky-test-hunter/workflows/flaky-test-hunter-workflow.json",
+                "--suite",
+                ".omega/framework/flaky-test-hunter/workflow-evals/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/flaky-test-hunter/workflows/flaky-test-hunter-workflow.json",
+                ".omega/framework/flaky-test-hunter/workflow-evals/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.json"
+              ],
+              "id": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval-workflow-eval",
+              "label": "Run workflow eval flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval",
+              "metadata": {
+                "bundleId": "flaky-test-hunter-framework",
+                "evalSuiteId": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval",
+                "kind": "workflow_eval",
+                "workflowId": "flaky-test-hunter-workflow"
+              },
+              "produces": [
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.workflow-eval.json"
+              ],
+              "stdoutPath": ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.workflow-eval.json"
+            },
+            {
+              "args": [
+                "omega",
+                "optimize",
+                "--plan",
+                ".omega/framework/flaky-test-hunter/optimizations/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/flaky-test-hunter/optimizations/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.json"
+              ],
+              "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization-optimization",
+              "label": "Run agent optimization flaky-test-hunter-framework-flaky-test-hunter-agent-optimization",
+              "metadata": {
+                "bundleId": "flaky-test-hunter-framework",
+                "kind": "agent_optimization",
+                "optimizationPlanId": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization"
+              },
+              "produces": [
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.optimization.json"
+              ],
+              "stdoutPath": ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.optimization.json"
+            },
+            {
+              "args": [
+                "omega",
+                "workflow",
+                "optimize",
+                "--plan",
+                ".omega/framework/flaky-test-hunter/optimizations/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/flaky-test-hunter/optimizations/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.json"
+              ],
+              "id": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization-optimization",
+              "label": "Run workflow optimization flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization",
+              "metadata": {
+                "bundleId": "flaky-test-hunter-framework",
+                "kind": "workflow_optimization",
+                "optimizationPlanId": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization"
+              },
+              "produces": [
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.workflow-optimization.json"
+              ],
+              "stdoutPath": ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.workflow-optimization.json"
+            },
+            {
+              "args": [
+                "omega",
+                "release",
+                "create",
+                "--spec",
+                ".omega/framework/flaky-test-hunter/agents/flaky-test-hunter.json",
+                "--store",
+                ".omega/releases.json",
+                "--policy",
+                "{\"id\":\"framework-agent-release\",\"requireContract\":true,\"requireContractPolicy\":true,\"requireFrameworkCheck\":true,\"requireEvalPass\":true,\"requireOptimizationEvidence\":true,\"requireManualApproval\":false,\"allowWarnings\":false}",
+                "--framework-check-result",
+                ".omega/framework/flaky-test-hunter-framework.framework-check.json",
+                "--eval-result",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.eval.json",
+                "--optimization-result",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/flaky-test-hunter/agents/flaky-test-hunter.json",
+                ".omega/framework/flaky-test-hunter-framework.framework-check.json",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.eval.json",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.optimization.json"
+              ],
+              "id": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization-release",
+              "label": "Create governed agent release flaky-test-hunter",
+              "metadata": {
+                "agentId": "flaky-test-hunter",
+                "bundleId": "flaky-test-hunter-framework",
+                "kind": "agent_release",
+                "optimizationPlanId": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization"
+              },
+              "produces": [
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.release.json"
+              ],
+              "stdoutPath": ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.release.json"
+            },
+            {
+              "args": [
+                "omega",
+                "release",
+                "create",
+                "--spec",
+                ".omega/framework/flaky-test-hunter/agents/flaky-test-hunter.json",
+                "--store",
+                ".omega/releases.json",
+                "--policy",
+                "{\"id\":\"framework-workflow-release\",\"requireContract\":true,\"requireContractPolicy\":true,\"requireFrameworkCheck\":true,\"requireWorkflowEvalPass\":true,\"requireWorkflowOptimizationEvidence\":true,\"requireWorkflowCommunicationProfileEvidence\":false,\"requireWorkflowCommunicationPolicyEvidence\":false,\"requireManualApproval\":false,\"allowWarnings\":false}",
+                "--framework-check-result",
+                ".omega/framework/flaky-test-hunter-framework.framework-check.json",
+                "--workflow-eval-result",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.workflow-eval.json",
+                "--workflow-optimization-result",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.workflow-optimization.json",
+                "--json"
+              ],
+              "consumes": [
+                ".omega/framework/flaky-test-hunter/agents/flaky-test-hunter.json",
+                ".omega/framework/flaky-test-hunter-framework.framework-check.json",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.workflow-eval.json",
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.workflow-optimization.json"
+              ],
+              "id": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization-release",
+              "label": "Create governed workflow release flaky-test-hunter-workflow",
+              "metadata": {
+                "agentId": "flaky-test-hunter",
+                "autoWorkflowCommunicationPolicy": false,
+                "bundleId": "flaky-test-hunter-framework",
+                "kind": "workflow_release",
+                "optimizationPlanId": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization",
+                "protocolEvolutionRequired": false,
+                "workflowId": "flaky-test-hunter-workflow"
+              },
+              "produces": [
+                ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.release.json"
+              ],
+              "stdoutPath": ".omega/framework/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.release.json"
+            }
+          ],
+          "id": "flaky-test-hunter-framework-release-command-plan",
+          "stores": {
+            "releaseStore": ".omega/releases.json",
+            "workflowCommunicationPolicyStore": ".omega/workflow-communication-policies.json"
+          }
+        },
+        "source": "@omega/core/framework",
+        "workflowEvalSuites": 1,
+        "workflows": 1
+      }
+    },
+    "omegaSchemaArtifactKind": "framework_bundle",
+    "omegaSchemaVersion": "2026-05-25",
+    "signals": [
+      "terminal"
+    ],
+    "source": "omega.init"
+  },
+  "name": "Flaky Test Hunter Framework Bundle",
+  "releaseArtifacts": [
+    {
+      "fingerprint": "fnv1a64:d293ec6e327f5ecf",
+      "id": "agent_spec_flaky-test-hunter-json",
+      "kind": "agent_spec",
+      "metadata": {
+        "agentId": "flaky-test-hunter",
+        "omega": {
+          "framework": {
+            "bundleId": "flaky-test-hunter-framework",
+            "contentType": "application/json"
+          }
+        }
+      },
+      "uri": "omega://framework/flaky-test-hunter-framework/agents/flaky-test-hunter.json"
+    },
+    {
+      "fingerprint": "fnv1a64:1463a7709b3886cb",
+      "id": "workflow_flaky-test-hunter-workflow-json",
+      "kind": "workflow",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "flaky-test-hunter-framework",
+            "contentType": "application/json"
+          }
+        },
+        "workflowId": "flaky-test-hunter-workflow"
+      },
+      "uri": "omega://framework/flaky-test-hunter-framework/workflows/flaky-test-hunter-workflow.json"
+    },
+    {
+      "fingerprint": "fnv1a64:12cfc6d25e9ed343",
+      "id": "eval_flaky-test-hunter-framework-flaky-test-hunter-agent-eval-json",
+      "kind": "eval",
+      "metadata": {
+        "evalSuiteId": "flaky-test-hunter-framework-flaky-test-hunter-agent-eval",
+        "evaluator": "agent",
+        "omega": {
+          "framework": {
+            "bundleId": "flaky-test-hunter-framework",
+            "contentType": "application/json"
+          }
+        }
+      },
+      "uri": "omega://framework/flaky-test-hunter-framework/evals/flaky-test-hunter-framework-flaky-test-hunter-agent-eval.json"
+    },
+    {
+      "fingerprint": "fnv1a64:92d114b8d597f2cb",
+      "id": "eval_flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval-json",
+      "kind": "eval",
+      "metadata": {
+        "evalSuiteId": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval",
+        "evaluator": "workflow",
+        "omega": {
+          "framework": {
+            "bundleId": "flaky-test-hunter-framework",
+            "contentType": "application/json"
+          }
+        }
+      },
+      "uri": "omega://framework/flaky-test-hunter-framework/workflow-evals/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-eval.json"
+    },
+    {
+      "fingerprint": "fnv1a64:8c1ac9973dfb5b11",
+      "id": "custom_flaky-test-hunter-framework-flaky-test-hunter-agent-optimization-json",
+      "kind": "custom",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "flaky-test-hunter-framework",
+            "contentType": "application/json"
+          }
+        },
+        "optimizationPlanId": "flaky-test-hunter-framework-flaky-test-hunter-agent-optimization",
+        "optimizer": "agent"
+      },
+      "uri": "omega://framework/flaky-test-hunter-framework/optimizations/flaky-test-hunter-framework-flaky-test-hunter-agent-optimization.json"
+    },
+    {
+      "fingerprint": "fnv1a64:58303dbaf5bf8ee9",
+      "id": "custom_flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization-json",
+      "kind": "custom",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "flaky-test-hunter-framework",
+            "contentType": "application/json"
+          }
+        },
+        "optimizationPlanId": "flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization",
+        "optimizer": "workflow"
+      },
+      "uri": "omega://framework/flaky-test-hunter-framework/optimizations/flaky-test-hunter-framework-flaky-test-hunter-workflow-workflow-optimization.json"
+    }
+  ]
+}
