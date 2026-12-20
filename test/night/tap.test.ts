@@ -1,0 +1,108 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { locationToFile, parseTap, type TapResult } from '../../src/night/tap.js';
+import { IDS, loadFixture, parseFixtures, RUN_FIXTURES } from './helpers.js';
+
+function byId(results: TapResult[], id: string): TapResult {
+  const found = results.find((result) => result.id === id);
+  assert.ok(found, `missing result ${id}; have ${results.map((r) => r.id).join(', ')}`);
+  return found;
+}
+
+test('parses every real fixture into the 10 leaf tests without warnings', () => {
+  for (const run of parseFixtures(RUN_FIXTURES)) {
+    assert.equal(run.results.length, 10, `run ${run.runIndex}`);
+    assert.deepEqual(run.warnings, [], `run ${run.runIndex}`);
+  }
+});
+
+test('reports nested describe tests by full name path and omits the suite node', () => {
+  const [run] = parseFixtures(['run-1.tap']);
+  assert.equal(byId(run.results, IDS.sharedFirst).ok, true);
+  assert.equal(byId(run.results, IDS.sharedSecond).ok, false);
+  assert.equal(run.results.some((result) => result.name === 'visit counter'), false);
+});
+
+test('extracts error, file and duration from the YAML block', () => {
+  const [run] = parseFixtures(['run-1.tap']);
+  const random = byId(run.results, IDS.random);
+  assert.equal(random.file, 'test/flaky-random.test.js');
+  assert.equal(random.error, 'expected total <= 70, got 100 (quantity 10)');
+  assert.equal(typeof random.durationMs, 'number');
+  const broken = byId(run.results, IDS.broken);
+  assert.match(broken.error ?? '', /^Expected values to be strictly equal:\n\n0 !== 0\.1$/);
+  const shared = byId(run.results, IDS.sharedSecond);
+  assert.match(shared.error ?? '', /1 !== 2/);
+});
+
+test('a passing test without a location inherits the file of its failing suite', () => {
+  const [run] = parseFixtures(['run-1.tap']);
+  assert.equal(byId(run.results, IDS.sharedFirst).file, 'test/flaky-shared-state.test.js');
+});
+
+test('a passing top-level test with no location has no file', () => {
+  const [run] = parseFixtures(['run-4.tap']);
+  const slug = run.results.find((result) => result.name === 'slugify lowercases and hyphenates words');
+  assert.deepEqual(slug && { id: slug.id, file: slug.file }, { id: 'slugify lowercases and hyphenates words', file: '' });
+});
+
+test('uses the top-level subtest name as the file in process-isolation output', () => {
+  const run = parseTap(loadFixture('spawn-eperm.tap'), 0);
+  const ids = run.results.map((result) => result.id);
+  assert.ok(ids.includes('test/broken-always.test.js'), ids.join(', '));
+  assert.ok(run.results.every((result) => !result.ok && result.error === 'spawn EPERM'));
+});
+
+test('nested tests under a file-level subtest drop the file from the name path', () => {
+  const tap = [
+    'TAP version 13',
+    '# Subtest: test\\\\a.test.js',
+    '    # Subtest: group',
+    '        # Subtest: inner \\# one',
+    '        ok 1 - inner \\# one',
+    '        1..1',
+    '    ok 1 - group',
+    '    # Subtest: skipped one',
+    '    ok 2 - skipped one # SKIP not today',
+    '    # Subtest: later',
+    '    not ok 3 - later # TODO write it',
+    '    1..3',
+    'ok 1 - test\\\\a.test.js',
+    '1..1',
+  ].join('\n');
+  const run = parseTap(tap, 3);
+  assert.equal(run.runIndex, 3);
+  assert.deepEqual(
+    run.results.map(({ id, ok, directive }) => ({ id, ok, directive })),
+    [
+      { id: 'test/a.test.js > group > inner # one', ok: true, directive: undefined },
+      { id: 'test/a.test.js > skipped one', ok: true, directive: 'skip' },
+      { id: 'test/a.test.js > later', ok: false, directive: 'todo' },
+    ],
+  );
+});
+
+test('locationToFile handles rootDir, file URLs and paths outside a test folder', () => {
+  assert.equal(locationToFile('C:\\work\\suite\\checks\\a.test.js:3:1', 'C:\\work\\suite'), 'checks/a.test.js');
+  assert.equal(locationToFile('file:///srv/app/tests/unit/b.test.js:9:2'), 'tests/unit/b.test.js');
+  assert.equal(locationToFile('/srv/app/c.test.js:1:1'), 'c.test.js');
+});
+
+test('truncated input never throws and reports what is missing', () => {
+  const text = loadFixture('run-1.tap');
+  for (let cut = 0; cut < text.length; cut += 97) {
+    assert.doesNotThrow(() => parseTap(text.slice(0, cut), 0), `cut at ${cut}`);
+  }
+  const midYaml = text.slice(0, text.indexOf('operator:'));
+  const run = parseTap(midYaml, 0);
+  assert.equal(run.results.length, 1);
+  assert.equal(run.results[0].ok, false);
+  assert.ok(run.warnings.some((warning) => warning.includes('Unterminated YAML')), run.warnings.join('; '));
+});
+
+test('malformed input returns warnings instead of throwing', () => {
+  assert.deepEqual(parseTap('', 0), { runIndex: 0, results: [], warnings: [] });
+  const run = parseTap('garbage\n# Subtest: lost\n    ok', 1);
+  assert.ok(run.warnings.length >= 2, run.warnings.join('; '));
+  assert.doesNotThrow(() => parseTap(undefined as unknown as string, 2));
+});

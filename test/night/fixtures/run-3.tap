@@ -1,0 +1,119 @@
+TAP version 13
+# Subtest: bulkDiscount applies at exactly the bulk threshold
+not ok 1 - bulkDiscount applies at exactly the bulk threshold
+  ---
+  duration_ms: 1.7992
+  type: 'test'
+  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\broken-always.test.js:5:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 0.1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0.1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/broken-always.test.js:6:10)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1201:25)
+    Test.start (node:internal/test_runner/test:1096:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17)
+  ...
+# Subtest: a small order stays under the small-order limit
+ok 2 - a small order stays under the small-order limit
+  ---
+  duration_ms: 0.4991
+  type: 'test'
+  ...
+# Subtest: visit counter
+    # Subtest: counts the first visit
+    ok 1 - counts the first visit
+      ---
+      duration_ms: 5.287
+      type: 'test'
+      ...
+    # Subtest: counts the second visit
+    not ok 2 - counts the second visit
+      ---
+      duration_ms: 4.7115
+      type: 'test'
+      location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-shared-state.test.js:16:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        1 !== 2
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 2
+      actual: 1
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/flaky-shared-state.test.js:18:12)
+        runNextTicks (node:internal/process/task_queues:65:5)
+        process.processTimers (node:internal/timers:538:9)
+        async Test.run (node:internal/test_runner/test:1208:7)
+        async Promise.all (index 1)
+        async Suite.run (node:internal/test_runner/test:1619:7)
+        async Test.processPendingSubtests (node:internal/test_runner/test:831:7)
+      ...
+    1..2
+not ok 3 - visit counter
+  ---
+  duration_ms: 5.5945
+  type: 'suite'
+  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-shared-state.test.js:9:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: slug job finishes before the timeout
+ok 4 - slug job finishes before the timeout
+  ---
+  duration_ms: 15.5499
+  type: 'test'
+  ...
+# Subtest: cartTotal sums price times quantity
+ok 5 - cartTotal sums price times quantity
+  ---
+  duration_ms: 0.1814
+  type: 'test'
+  ...
+# Subtest: cartTotal of an empty cart is zero
+ok 6 - cartTotal of an empty cart is zero
+  ---
+  duration_ms: 0.1269
+  type: 'test'
+  ...
+# Subtest: bulkDiscount gives no discount on small orders
+ok 7 - bulkDiscount gives no discount on small orders
+  ---
+  duration_ms: 0.2112
+  type: 'test'
+  ...
+# Subtest: slugify lowercases and hyphenates words
+ok 8 - slugify lowercases and hyphenates words
+  ---
+  duration_ms: 0.2309
+  type: 'test'
+  ...
+# Subtest: slugify strips accents and punctuation
+ok 9 - slugify strips accents and punctuation
+  ---
+  duration_ms: 0.3216
+  type: 'test'
+  ...
+1..9
+# tests 10
+# suites 1
+# pass 8
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 64.2956
