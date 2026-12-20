@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { JsonObject, ToolDefinition, ToolExecutionContext } from "@future-agi/omega-core";
 import { createSandboxTools } from "../tools.js";
-import { OUTPUT_CAP_CHARS } from "../src/tools/exec.js";
+import { OUTPUT_CAP_CHARS, findGit, gitCandidates, gitExecutable } from "../src/tools/exec.js";
 
 const context = {} as ToolExecutionContext;
 let root: string;
@@ -68,7 +68,7 @@ describe("terminal_exec", () => {
   });
 
   test("shell metacharacters are passed literally and cannot inject", async () => {
-    execFileSync("git", ["init", "-q"], { cwd: root });
+    execFileSync(gitExecutable(), ["init", "-q"], { cwd: root });
     const marker = path.join(root, "pwned.txt");
     for (const payload of [
       "x; node -e \"require('fs').writeFileSync('pwned.txt','1')\"",
@@ -108,6 +108,42 @@ describe("terminal_exec", () => {
     } finally {
       delete process.env.SECRET_TOKEN;
     }
+  });
+});
+
+describe("git resolution", () => {
+  test("honours GIT_EXE when it is the absolute path of an existing file", async () => {
+    const fake = path.join(root, process.platform === "win32" ? "git.exe" : "git");
+    await writeFile(fake, "");
+    assert.equal(findGit({ GIT_EXE: fake }), fake);
+    assert.equal(findGit({ GIT_EXE: ` ${fake} ` }), fake);
+  });
+
+  test("refuses a relative or missing GIT_EXE", () => {
+    for (const value of ["git", "bin/git", ".\\git.exe"]) {
+      assert.throws(() => findGit({ GIT_EXE: value }, process.platform, () => true), /GIT_EXE .* must be the absolute path/, value);
+    }
+    assert.throws(() => findGit({ GIT_EXE: path.join(root, "missing-git") }), /must be the absolute path of an existing file/);
+  });
+
+  test("falls back to fixed absolute locations without a PATH lookup", () => {
+    const windowsEnv = { ProgramFiles: "C:\\Apps", "ProgramFiles(x86)": "C:\\Apps86", LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local", PATH: "C:\\planted" };
+    assert.deepEqual(gitCandidates(windowsEnv, "win32"), [
+      "C:\\Apps\\Git\\cmd\\git.exe",
+      "C:\\Apps\\Git\\bin\\git.exe",
+      "C:\\Apps86\\Git\\cmd\\git.exe",
+      "C:\\Users\\u\\AppData\\Local\\Programs\\Git\\cmd\\git.exe"
+    ]);
+    const localGit = "C:\\Users\\u\\AppData\\Local\\Programs\\Git\\cmd\\git.exe";
+    assert.equal(findGit(windowsEnv, "win32", (file) => file === localGit), localGit);
+    assert.deepEqual(gitCandidates({ ProgramFiles: "relative\\dir" }, "win32"), []);
+    assert.equal(findGit({ PATH: "/planted" }, "linux", (file) => file === "/usr/local/bin/git"), "/usr/local/bin/git");
+    assert.throws(() => findGit({}, "darwin", () => false), /set GIT_EXE/);
+  });
+
+  test("the resolved git is absolute and resolved once", () => {
+    assert.ok(path.isAbsolute(gitExecutable()), gitExecutable());
+    assert.equal(gitExecutable(), gitExecutable());
   });
 });
 
