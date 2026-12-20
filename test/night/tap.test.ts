@@ -82,6 +82,34 @@ test('nested tests under a file-level subtest drop the file from the name path',
   );
 });
 
+test('a known file wins: pass-only runs (no location in Node 25 TAP) get <file> > <name> ids', () => {
+  // Real `node --test --test-reporter=tap test/stable-slug.test.js` output from sample-target/.
+  const run = parseTap(loadFixture('pass-only-stable-slug.tap'), 0, { file: 'test\\stable-slug.test.js' });
+  assert.deepEqual(run.warnings, []);
+  assert.deepEqual(
+    run.results.map(({ id, file, ok }) => ({ id, file, ok })),
+    [
+      { id: 'test/stable-slug.test.js > slugify lowercases and hyphenates words', file: 'test/stable-slug.test.js', ok: true },
+      { id: 'test/stable-slug.test.js > slugify strips accents and punctuation', file: 'test/stable-slug.test.js', ok: true },
+    ],
+  );
+  // Without the file the same output cannot name it: that is the bug the option fixes.
+  assert.equal(parseTap(loadFixture('pass-only-stable-slug.tap'), 0).results[0].file, '');
+});
+
+test('a test gets the same id whether it passed or failed when the file is given', () => {
+  const text = loadFixture('run-1.tap');
+  const failing = text.slice(text.indexOf('# Subtest: a small order'), text.indexOf('# Subtest: visit counter'));
+  const passing = '# Subtest: a small order stays under the small-order limit\nok 1 - a small order stays under the small-order limit\n';
+  const file = 'test/flaky-random.test.js';
+  const [fail] = parseTap(failing, 0, { file }).results;
+  const [pass] = parseTap(passing, 1, { file }).results;
+  assert.equal(fail.ok, false);
+  assert.equal(pass.ok, true);
+  assert.equal(fail.id, IDS.random);
+  assert.equal(pass.id, IDS.random);
+});
+
 test('locationToFile handles rootDir, file URLs and paths outside a test folder', () => {
   assert.equal(locationToFile('C:\\work\\suite\\checks\\a.test.js:3:1', 'C:\\work\\suite'), 'checks/a.test.js');
   assert.equal(locationToFile('file:///srv/app/tests/unit/b.test.js:9:2'), 'tests/unit/b.test.js');

@@ -23,6 +23,12 @@ export interface ParsedRun {
 export interface ParseTapOptions {
   /** Folder the suite ran in; locations under it are made relative to it. */
   rootDir?: string;
+  /**
+   * The relative test file this run executed. When given it wins over anything derived from
+   * the output, so a test gets the same id whether it passed (Node 25 prints no `location`
+   * for passing tests) or failed.
+   */
+  file?: string;
 }
 
 interface TapPoint {
@@ -221,6 +227,12 @@ export function parseTap(text: string, runIndex: number, options: ParseTapOption
     points = [];
   }
 
+  const leaves = points.filter((point) => !point.hasChildren);
+  if (options.file !== undefined) {
+    const file = normalizeFile(options.file);
+    return { runIndex, results: leaves.map((point) => toResult(point, file)), warnings };
+  }
+
   // Every node under one top-level test lives in the same file; learn it from any node that says.
   const fileByTop = new Map<string, string>();
   for (const point of points) {
@@ -229,11 +241,9 @@ export function parseTap(text: string, runIndex: number, options: ParseTapOption
     else if (point.yaml.location && !fileByTop.has(top)) fileByTop.set(top, locationToFile(point.yaml.location, options.rootDir));
   }
 
-  const results = points
-    .filter((point) => !point.hasChildren)
-    .map((point) => {
-      const own = point.yaml.location ? locationToFile(point.yaml.location, options.rootDir) : undefined;
-      return toResult(point, own ?? fileByTop.get(point.namePath[0] ?? '') ?? '');
-    });
+  const results = leaves.map((point) => {
+    const own = point.yaml.location ? locationToFile(point.yaml.location, options.rootDir) : undefined;
+    return toResult(point, own ?? fileByTop.get(point.namePath[0] ?? '') ?? '');
+  });
   return { runIndex, results, warnings };
 }

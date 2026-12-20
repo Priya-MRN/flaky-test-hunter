@@ -1,4 +1,6 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { tool, type JsonObject, type ToolDefinition } from "@future-agi/omega-core";
 import {
   SandboxError,
@@ -21,9 +23,42 @@ const GIT_SUBCOMMANDS = new Set(["status", "diff", "log"]);
 /** git options that write files, run helpers or read outside the repository. */
 const GIT_DENIED_OPTIONS = ["--output", "--ext-diff", "--textconv", "--no-index", "-O", "--exec", "--upload-pack", "--git-dir", "--work-tree"];
 
-interface Invocation {
+export interface Invocation {
   readonly file: string;
   readonly args: string[];
+  /** Extra variables on top of the scrubbed environment. */
+  readonly env?: Readonly<Record<string, string>>;
+}
+
+/** The first git option in `args` that writes files, runs helpers or reads outside the repository. */
+export function deniedGitOption(args: readonly string[], extra: readonly string[] = []): string | undefined {
+  const denied = [...GIT_DENIED_OPTIONS, ...extra];
+  return args.find((arg) => denied.some((option) => arg === option || arg.startsWith(`${option}=`) || (option === "-O" && arg.startsWith("-O"))));
+}
+
+function locateGit(): string {
+  const fromEnv = process.env.GIT_EXE?.trim();
+  if (fromEnv) {
+    if (!path.isAbsolute(fromEnv) || !existsSync(fromEnv)) throw new SandboxError(`GIT_EXE "${fromEnv}" must be the absolute path of an existing file.`);
+    return fromEnv;
+  }
+  try {
+    const finder = process.platform === "win32" ? "where.exe" : "which";
+    const output = execFileSync(finder, ["git"], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    const found = output.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== "" && path.isAbsolute(line));
+    if (found) return found;
+  } catch {
+    // Reported below.
+  }
+  throw new SandboxError("git was not found on PATH; set GIT_EXE to its absolute path.");
+}
+
+let gitPath: string | undefined;
+
+/** Absolute path of git, looked up once per process (env `GIT_EXE` wins) instead of on every call. */
+export function gitExecutable(): string {
+  gitPath ??= locateGit();
+  return gitPath;
 }
 
 /** Checks a request against the allowlist and returns what to spawn. Throws for anything else. */
@@ -39,15 +74,15 @@ export async function planInvocation(root: string, command: string, args: string
   }
   if (command === "git") {
     if (!GIT_SUBCOMMANDS.has(args[0] ?? "")) throw new SandboxError("This git call is not allowed: use git status, diff or log.");
-    const denied = args.slice(1).find((arg) => GIT_DENIED_OPTIONS.some((option) => arg === option || arg.startsWith(`${option}=`) || (option === "-O" && arg.startsWith("-O"))));
+    const denied = deniedGitOption(args.slice(1));
     if (denied) throw new SandboxError(`git option "${denied}" is not allowed.`);
-    return { file: "git", args };
+    return { file: gitExecutable(), args };
   }
   throw new SandboxError(`Command "${command}" is not allowed. Allowed: node --test, git status|diff|log.`);
 }
 
-function sandboxEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
+function sandboxEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...extra };
   for (const key of ENV_ALLOWLIST) {
     const value = process.env[key];
     if (value !== undefined) env[key] = value;
@@ -98,7 +133,7 @@ export function runProcess(invocation: Invocation, cwd: string, timeoutMs: numbe
     let settled = false;
     const child = spawn(invocation.file, invocation.args, {
       cwd,
-      env: sandboxEnv(),
+      env: sandboxEnv(invocation.env),
       shell: false,
       windowsHide: true,
       detached: process.platform !== "win32",
