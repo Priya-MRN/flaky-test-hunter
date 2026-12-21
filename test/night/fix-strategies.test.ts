@@ -56,6 +56,16 @@ test('real-bug never changes the test and points at the source line', () => {
   assert.match(result.explanation, /src\/cart\.js:19 `return quantity > BULK_THRESHOLD \? BULK_RATE : 0;` \(in bulkDiscount\)/);
 });
 
+test('real-bug skip reason says "every run" only for a broken test', () => {
+  const file = 'test/flaky-shared-state.test.js';
+  const flaky = applyFixStrategy('real-bug', readSample(file), { ...context(file), kind: 'flaky' });
+  assert.equal(flaky.changed, false);
+  assert.equal(flaky.explanation.includes('every run'), false, flaky.explanation);
+  assert.match(flaky.explanation, /categorised as a real bug; not auto-fixed \(report only\)/);
+  const broken = applyFixStrategy('real-bug', readSample('test/broken-always.test.js'), { ...context('test/broken-always.test.js'), kind: 'broken' });
+  assert.ok(broken.explanation.includes('fails on every run'));
+});
+
 test('unknown and non-matching strategies leave the file alone', () => {
   for (const category of ['unknown', 'random', 'timing', 'shared-state'] as const) {
     const result = fix(category, 'test/stable-cart.test.js');

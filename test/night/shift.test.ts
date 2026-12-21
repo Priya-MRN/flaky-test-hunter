@@ -117,6 +117,51 @@ test('shift: with no time for a cycle the morning report still gets its three li
   assert.equal(report.trimEnd().split('\n').length, 3);
 });
 
+test('shift: a cycle drained at the deadline before classify logs report.skipped, not report.failed; the morning report still comes from the last classified cycle', async (t) => {
+  const time = clock();
+  const fake = fakeNight(t, 'echo', time.now);
+  const options = parseShiftFlags(FLAGS, time.now(), fake.runsDir, {});
+  let deadline: (() => void) | undefined;
+  const timers = {
+    every: NO_TIMERS.every,
+    after: (ms: number, fn: () => void) => {
+      deadline = () => {
+        time.advance(ms);
+        fn();
+      };
+      return () => undefined;
+    },
+  };
+  fake.hooks.before = (name) => {
+    if (name === 'run_suite' && fake.calls.filter((call) => call.name === 'run_suite').length === 2) deadline?.();
+  };
+  const base = shiftSetup(fake, time, []);
+  const reported: string[] = [];
+  // Like the real write_report: a cycle with no classification throws.
+  const writeReport = async (cycleId: string) => {
+    if (cycleId === 'c2') throw new Error(`Cycle "${cycleId}" has no classification; run classify_results first.`);
+    reported.push(cycleId);
+    return base.writeReport(cycleId);
+  };
+
+  assert.equal(await runShift(options, { ...base, writeReport, timers }), 0);
+  const saved = readSavedCheckpoint(cycleFiles(fake.runsDir, NIGHT, 'c2').checkpointFile);
+  assert.equal(saved?.checkpoint.completedNodeIds.includes('classify'), false, 'c2 drained before classify');
+  const lines = fake.logLines();
+  assert.deepEqual(lines.filter((line) => line.kind === 'report.failed'), []);
+  assert.deepEqual(
+    lines.filter((line) => line.kind === 'report.skipped').map((line) => [line.cycleId, line.reason]),
+    [['c2', 'cycle drained before classify']],
+  );
+  assert.ok(reported.includes('c1'), 'the morning report comes from c1');
+  assert.ok(existsSync(fake.night.files.morningReport));
+  assert.ok(lines.some((line) => line.kind === 'shift.done'));
+
+  fake.hooks.before = undefined;
+  const resumed = await fake.run('c2');
+  assert.deepEqual({ status: resumed.status, resumed: resumed.resumed }, { status: 'succeeded', resumed: true }, 'the drained cycle still resumes');
+});
+
 test('shift: the deadline firing mid-cycle drains it, starts no new cycle and still writes the morning report', async (t) => {
   const time = clock();
   const fake = fakeNight(t, 'echo', time.now);

@@ -10,7 +10,7 @@ import {
   sandboxAnnotations,
   toolResult,
 } from '../sandbox.js';
-import { classify, mergeHistory, suspectCategory, type History, type TestStats } from './classify.js';
+import { classify, mergeHistory, suspectCategory, type History, type TestKind, type TestStats } from './classify.js';
 import {
   agreementOf,
   decideCategory,
@@ -43,6 +43,7 @@ const EXCERPT_SOURCE_CHARS = 1_500;
 const RAW_ANSWER_CHARS = 2_000;
 const FINAL_STATES: readonly FixState[] = ['verified', 'reverted', 'skipped'];
 const TOOL_TIMEOUT_MS = 30 * 60_000;
+const TEST_KINDS: readonly TestKind[] = ['stable', 'flaky', 'broken'];
 
 /* ---------- input readers ---------- */
 
@@ -306,6 +307,7 @@ async function planFixes(config: NightConfig, input: JsonObject): Promise<JsonOb
       source,
       ...(decision.modelCategory ? { modelCategory: decision.modelCategory } : {}),
       heuristicCategory: decision.heuristicCategory,
+      kind: test.kind,
       cycleId,
       ...(item?.evidence ? { evidence: clip(item.evidence, EXCERPT_ERROR_CHARS) } : {}),
     });
@@ -382,7 +384,13 @@ async function applyOne(config: NightConfig, nightId: string, workDir: string, l
     await git(config, workDir, ['branch', '-q', '-D', branch]);
   }
 
-  const fix = applyFixStrategy(plan.category, await readCloneFile(workDir, plan.file), { file: plan.file, readImport: importReader(workDir, plan.file) } satisfies StrategyContext);
+  const kind = stringField(dataOf(entryIn(entries, plan.fixKey, 'planned')), 'kind');
+  const context: StrategyContext = {
+    file: plan.file,
+    readImport: importReader(workDir, plan.file),
+    ...(TEST_KINDS.includes(kind as TestKind) ? { kind: kind as TestKind } : {}),
+  };
+  const fix = applyFixStrategy(plan.category, await readCloneFile(workDir, plan.file), context);
   if (!fix.changed || plan.category === 'real-bug' || plan.category === 'unknown') {
     ledger.record(plan.fixKey, 'skipped', { ...base, reason: fix.explanation });
     return { ...base, status: 'skipped', reason: clip(fix.explanation, 300) };

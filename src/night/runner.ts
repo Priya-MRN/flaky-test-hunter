@@ -145,6 +145,12 @@ export function readSavedCheckpoint(file: string): SavedCheckpoint | undefined {
   return typeof saved?.workflowRunId === 'string' && typeof saved.checkpoint?.phase === 'string' ? (saved as SavedCheckpoint) : undefined;
 }
 
+/** True when the cycle's checkpoint shows its classify step done, so it has a classification to report on. */
+export function cycleClassified(runsDir: string, nightId: string, cycleId: string): boolean {
+  const saved = readSavedCheckpoint(cycleFiles(runsDir, nightId, cycleId).checkpointFile);
+  return saved?.checkpoint.completedNodeIds.includes('classify') ?? false;
+}
+
 export interface RunnerOptions {
   readonly runsDir: string;
   readonly nightId: string;

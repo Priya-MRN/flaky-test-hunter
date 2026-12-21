@@ -85,9 +85,22 @@ export function assertionOf(error: string | undefined): string {
   return joined.length > ASSERTION_MAX_CHARS ? `${joined.slice(0, ASSERTION_MAX_CHARS - 1)}…` : joined || 'no error message';
 }
 
-function fixFor(views: readonly FixView[], test: TestStats): FixView | undefined {
+/** The fix to show for a test: a verified one first (later attempts must not hide it), else the latest; plus the rest. */
+function fixesFor(views: readonly FixView[], test: TestStats): { fix?: FixView; others: FixView[] } {
   const matching = views.filter((view) => view.file === test.file);
-  return matching[matching.length - 1];
+  const fix = matching.find((view) => view.state === 'verified');
+  if (!fix) return { fix: matching[matching.length - 1], others: [] };
+  return { fix, others: matching.filter((view) => view !== fix) };
+}
+
+function fixFor(views: readonly FixView[], test: TestStats): FixView | undefined {
+  return fixesFor(views, test).fix;
+}
+
+function verdictOf(fix: FixView | undefined, others: readonly FixView[]): string {
+  if (!fix) return '-';
+  const tried = others.map((view) => `${view.category || 'not planned'} (${view.state})`);
+  return tried.length > 0 ? `${fix.state}; also tried: ${tried.join(', ')}` : fix.state;
 }
 
 function countBy(tests: readonly TestStats[], kind: TestStats['kind']): number {
@@ -113,9 +126,9 @@ export function renderReport(input: ReportInput): string {
   else {
     lines.push('| Test | Flake rate | Category | Source | Fix branch | Verdict |', '|---|---|---|---|---|---|');
     for (const test of flaky) {
-      const fix = fixFor(views, test);
+      const { fix, others } = fixesFor(views, test);
       lines.push(
-        `| ${cell(test.id)} | ${percent(test.failRate)} (${test.fails}/${test.runs}) | ${fix?.category || 'not planned'} | ${fix?.source ?? '-'} | ${fix?.branch ?? '-'} | ${fix?.state ?? '-'} |`,
+        `| ${cell(test.id)} | ${percent(test.failRate)} (${test.fails}/${test.runs}) | ${fix?.category || 'not planned'} | ${fix?.source ?? '-'} | ${fix?.branch ?? '-'} | ${cell(verdictOf(fix, others))} |`,
       );
     }
   }

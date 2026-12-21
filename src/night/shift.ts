@@ -4,7 +4,7 @@ import { defaultRunsDir } from './exec.js';
 import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
 import { interruptControls, isMainModule, nightFlag, numberFlag, parseCliFlags, rerunsFlag, runCli } from './cli.js';
 import { loadNightTools } from './load-tools.js';
-import { createRunner, cycleIdFor, logLine, nightFiles, runOrResumeCycle, type CycleOutcome, type CycleRequest, type NightFiles } from './runner.js';
+import { createRunner, cycleClassified, cycleIdFor, logLine, nightFiles, runOrResumeCycle, type CycleOutcome, type CycleRequest, type NightFiles } from './runner.js';
 import { crewRoster } from './workflow.js';
 
 export const HEARTBEAT_MS = 60_000;
@@ -45,6 +45,8 @@ export interface ShiftDeps {
   readonly runCycle: (request: CycleRequest) => Promise<CycleOutcome>;
   /** Writes the report for a cycle that ran (the `write_report` tool). */
   readonly writeReport: (cycleId: string) => Promise<unknown>;
+  /** False for a cycle drained (deadline or signal) before classify: it has nothing to report. */
+  readonly classified: (cycleId: string) => boolean;
   readonly now: () => Date;
   /** Resolves after `ms`, or early when `wake` fires. */
   readonly sleep: (ms: number, wake: AbortSignal) => Promise<void>;
@@ -111,8 +113,9 @@ const realTimers: ShiftTimers = {
   },
 };
 
-function withDefaults(input: ShiftDepsInput): ShiftDeps {
+function withDefaults(input: ShiftDepsInput, options: ShiftOptions): ShiftDeps {
   return {
+    classified: (cycleId) => cycleClassified(options.runsDir, options.nightId, cycleId),
     now: () => new Date(),
     sleep: sleepFor,
     checkOllama: () => checkOllamaTags(),
@@ -209,11 +212,17 @@ class ShiftDriver {
   private async finish(): Promise<void> {
     let reported = false;
     for (let index = this.state.cycle; index >= 1 && !reported; index -= 1) {
+      const cycleId = cycleIdFor(index);
+      if (!this.deps.classified(cycleId)) {
+        // An expected drain, not an error: the cycle stopped before it had results to report.
+        this.log({ kind: 'report.skipped', cycleId, reason: 'cycle drained before classify' });
+        continue;
+      }
       try {
-        await this.deps.writeReport(cycleIdFor(index));
+        await this.deps.writeReport(cycleId);
         reported = true;
       } catch (error) {
-        this.log({ kind: 'report.failed', cycleId: cycleIdFor(index), error: error instanceof Error ? error.message : String(error) });
+        this.log({ kind: 'report.failed', cycleId, error: error instanceof Error ? error.message : String(error) });
       }
     }
     if (!reported) {
@@ -254,7 +263,7 @@ class ShiftDriver {
 
 /** The shift driver. Returns the process exit code. */
 export async function runShift(options: ShiftOptions, input: ShiftDepsInput): Promise<number> {
-  const deps = withDefaults(input);
+  const deps = withDefaults(input, options);
   const files = nightFiles(options.runsDir, options.nightId);
   const other = livePid(files, deps);
   if (other !== undefined) {
