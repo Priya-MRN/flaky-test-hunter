@@ -1,6 +1,7 @@
 import { defaultRunsDir } from './exec.js';
 import { loadNightTools } from './load-tools.js';
-import { createRunner, interruptControls, isMainModule, nextCycleId, nightFlag, parseCliFlags, rerunsFlag, runCli, runOrResumeCycle } from './runner.js';
+import { interruptControls, isMainModule, nightFlag, parseCliFlags, rerunsFlag, runCli } from './cli.js';
+import { createRunner, nextCycleId, runOrResumeCycle } from './runner.js';
 
 /** `npm run cycle -- --night <id> [--reruns 20]`: run (or resume) one cycle, outside a shift. */
 async function main(): Promise<number> {

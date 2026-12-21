@@ -2,24 +2,9 @@ import { existsSync, renameSync, rmSync } from 'node:fs';
 import type { JsonObject } from '@future-agi/omega-core';
 import { defaultRunsDir } from './exec.js';
 import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
+import { interruptControls, isMainModule, nightFlag, numberFlag, parseCliFlags, rerunsFlag, runCli } from './cli.js';
 import { loadNightTools } from './load-tools.js';
-import {
-  createRunner,
-  cycleIdFor,
-  interruptControls,
-  isMainModule,
-  logLine,
-  nightFiles,
-  nightFlag,
-  numberFlag,
-  parseCliFlags,
-  rerunsFlag,
-  runCli,
-  runOrResumeCycle,
-  type CycleOutcome,
-  type CycleRequest,
-  type NightFiles,
-} from './runner.js';
+import { createRunner, cycleIdFor, logLine, nightFiles, runOrResumeCycle, type CycleOutcome, type CycleRequest, type NightFiles } from './runner.js';
 import { crewRoster } from './workflow.js';
 
 export const HEARTBEAT_MS = 60_000;

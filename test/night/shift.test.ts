@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { atomicWriteFile, readJsonOr } from '../../src/night/fsx.js';
-import { runOrResumeCycle, UsageError } from '../../src/night/runner.js';
+import { UsageError } from '../../src/night/cli.js';
+import { cycleFiles, readSavedCheckpoint, runOrResumeCycle } from '../../src/night/runner.js';
 import { parseShiftFlags, runShift, type ShiftDepsInput, type ShiftState } from '../../src/night/shift.js';
 import { NIGHT, fakeNight, type FakeNight } from './fake-tools.js';
 
@@ -12,11 +13,13 @@ const NO_TIMERS = { every: () => () => undefined, after: () => () => undefined }
 /** A fake clock: time moves only when the driver sleeps. */
 function clock() {
   let nowMs = START_MS;
+  const advance = (ms: number) => {
+    nowMs += ms;
+  };
   return {
     now: () => new Date(nowMs),
-    sleep: async (ms: number) => {
-      nowMs += ms;
-    },
+    advance,
+    sleep: async (ms: number) => advance(ms),
   };
 }
 
@@ -99,4 +102,61 @@ test('shift: Ctrl+C drains the cycle and a restart resumes it to the end', async
   assert.deepEqual(resumed?.completedNodeIds, ['input', 'prepare', 'rerun', 'classify', 'diagnose', 'plan_fixes', 'apply_fixes']);
   assert.equal(shiftState(fake)?.phase, 'done');
   assert.equal(shiftState(fake)?.cycle, 3);
+});
+
+test('shift: with no time for a cycle the morning report still gets its three lines', async (t) => {
+  const time = clock();
+  const fake = fakeNight(t, 'echo', time.now);
+  const options = { ...parseShiftFlags(FLAGS, time.now(), fake.runsDir, {}), hours: 0 };
+
+  assert.equal(await runShift(options, shiftSetup(fake, time, [])), 0);
+  assert.equal(shiftState(fake)?.phase, 'done');
+  assert.equal(shiftState(fake)?.cycle, 0);
+  assert.deepEqual(fake.calls, [], 'no cycle ran and no cycle report was written');
+  const report = readFileSync(fake.night.files.morningReport, 'utf8');
+  assert.equal(report.trimEnd().split('\n').length, 3);
+});
+
+test('shift: the deadline firing mid-cycle drains it, starts no new cycle and still writes the morning report', async (t) => {
+  const time = clock();
+  const fake = fakeNight(t, 'echo', time.now);
+  const options = parseShiftFlags(FLAGS, time.now(), fake.runsDir, {});
+  let deadline: (() => void) | undefined;
+  const timers = {
+    every: NO_TIMERS.every,
+    // Like a real timer: when it fires, the clock has reached the deadline.
+    after: (ms: number, fn: () => void) => {
+      deadline = () => {
+        time.advance(ms);
+        fn();
+      };
+      return () => undefined;
+    },
+  };
+  fake.hooks.before = (name) => {
+    if (name === 'apply_fix') deadline?.();
+  };
+
+  assert.equal(await runShift(options, { ...shiftSetup(fake, time, []), timers }), 0);
+  assert.deepEqual({ phase: shiftState(fake)?.phase, cycle: shiftState(fake)?.cycle }, { phase: 'done', cycle: 1 });
+  const lines = fake.logLines();
+  assert.deepEqual(
+    lines.filter((line) => line.kind === 'cycle.started').map((line) => line.cycleId),
+    ['c1'],
+    'no new cycle starts after the deadline',
+  );
+  assert.deepEqual(
+    lines.filter((line) => line.kind === 'cycle.ended').map((line) => [line.cycleId, line.status]),
+    [['c1', 'waiting']],
+  );
+  assert.equal(fake.calls.filter((call) => call.name === 'verify_fix').length, 0, 'the cycle stopped after its current step');
+  const saved = readSavedCheckpoint(cycleFiles(fake.runsDir, NIGHT, 'c1').checkpointFile);
+  assert.notEqual(saved?.checkpoint.phase, 'finished');
+  assert.deepEqual(saved?.checkpoint.completedNodeIds, ['input', 'prepare', 'rerun', 'classify', 'diagnose', 'plan_fixes', 'apply_fixes']);
+  assert.ok(existsSync(fake.night.files.morningReport), 'the morning report is written');
+  assert.ok(lines.some((line) => line.kind === 'shift.done'));
+
+  fake.hooks.before = undefined;
+  const resumed = await fake.run('c1');
+  assert.deepEqual({ status: resumed.status, resumed: resumed.resumed }, { status: 'succeeded', resumed: true }, 'the drained checkpoint resumes');
 });

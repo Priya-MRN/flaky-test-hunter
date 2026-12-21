@@ -9,6 +9,7 @@ import {
   type AgentWorkflowStepError,
   type JsonObject,
   type OmegaWorkflow,
+  type OmegaWorkflowStep,
 } from '@future-agi/omega-core';
 
 /**
@@ -75,7 +76,35 @@ export interface CycleInput extends JsonObject {
 const NIGHT = '{{input.nightId}}';
 const CYCLE = '{{input.cycleId}}';
 const RERUNS = '{{input.reruns}}';
+const CYCLE_ARGS = { nightId: NIGHT, cycleId: CYCLE } as const;
 const BRIEF_INPUT_PREFIX = 'Report summary:\n';
+
+/** One deterministic tool step: which crew member runs which tool with which arguments. */
+interface ToolWorker {
+  readonly tool: string;
+  readonly member: CrewMember;
+  /** What the member does in this step, when it differs from its crew role. */
+  readonly role?: string;
+  readonly args: JsonObject;
+  /** Only tools that resume on their own are retried ({@link STEP_RETRY}). */
+  readonly retry?: boolean;
+}
+
+/** The tool steps, keyed by node id. The two agents sit between them (see `cycleWorkflow`). */
+const WORKERS = {
+  prepare: { tool: 'prepare_workspace', member: CREW.workspaceKeeper, args: { nightId: NIGHT }, retry: true },
+  rerun: { tool: 'run_suite', member: CREW.rerunner, args: { ...CYCLE_ARGS, reruns: RERUNS }, retry: true },
+  classify: { tool: 'classify_results', member: CREW.classifier, args: CYCLE_ARGS },
+  plan_fixes: { tool: 'plan_fixes', member: CREW.fixPlanner, args: { ...CYCLE_ARGS, diagnosis: '{{nodes.diagnose.content}}' } },
+  apply_fixes: { tool: 'apply_fix', member: CREW.fixer, args: { nightId: NIGHT, plans: '{{nodes.plan_fixes.content.plans}}' } },
+  verify: {
+    tool: 'verify_fix',
+    member: CREW.rerunner,
+    role: 'reruns each applied fix on its branch and keeps or reverts it',
+    args: { ...CYCLE_ARGS, reruns: RERUNS },
+  },
+  report: { tool: 'write_report', member: CREW.reportWriter, args: CYCLE_ARGS },
+} as const satisfies Record<string, ToolWorker>;
 
 /** A short, text-free summary of a failed step for the step output. */
 export function stepErrorSummary(error: AgentWorkflowStepError): string {
@@ -114,6 +143,16 @@ function toolTimeout(step: keyof typeof STEP_TIMEOUT_MS): JsonObject {
   return { timeoutMs: STEP_TIMEOUT_MS[step] };
 }
 
+function workerStep(node: keyof typeof WORKERS): OmegaWorkflowStep {
+  const worker: ToolWorker = WORKERS[node];
+  return toolStep(node, worker.tool, {
+    description: said({ ...worker.member, role: worker.role ?? worker.member.role }),
+    arguments: worker.args,
+    ...(worker.retry ? { retry: STEP_RETRY } : {}),
+    config: toolTimeout(node),
+  });
+}
+
 /** The cycle graph: linear, no edges, one superstep per step. */
 export function cycleWorkflow(): OmegaWorkflow {
   return defineWorkflow({
@@ -123,23 +162,9 @@ export function cycleWorkflow(): OmegaWorkflow {
     version: '1',
     steps: [
       inputStep('input', { description: 'Cycle input: {nightId, cycleId, reruns}.' }),
-      toolStep('prepare', 'prepare_workspace', {
-        description: said(CREW.workspaceKeeper),
-        arguments: { nightId: NIGHT },
-        retry: STEP_RETRY,
-        config: toolTimeout('prepare'),
-      }),
-      toolStep('rerun', 'run_suite', {
-        description: said(CREW.rerunner),
-        arguments: { nightId: NIGHT, cycleId: CYCLE, reruns: RERUNS },
-        retry: STEP_RETRY,
-        config: toolTimeout('rerun'),
-      }),
-      toolStep('classify', 'classify_results', {
-        description: said(CREW.classifier),
-        arguments: { nightId: NIGHT, cycleId: CYCLE },
-        config: toolTimeout('classify'),
-      }),
+      workerStep('prepare'),
+      workerStep('rerun'),
+      workerStep('classify'),
       agentStep('diagnose', crewAgent(CREW.triage, 'Triage agent', TRIAGE_INSTRUCTIONS), {
         inline: true,
         description: said(CREW.triage),
@@ -147,26 +172,10 @@ export function cycleWorkflow(): OmegaWorkflow {
         config: toolTimeout('diagnose'),
         onError: modelFallback(() => ''),
       }),
-      toolStep('plan_fixes', 'plan_fixes', {
-        description: said(CREW.fixPlanner),
-        arguments: { nightId: NIGHT, cycleId: CYCLE, diagnosis: '{{nodes.diagnose.content}}' },
-        config: toolTimeout('plan_fixes'),
-      }),
-      toolStep('apply_fixes', 'apply_fix', {
-        description: said(CREW.fixer),
-        arguments: { nightId: NIGHT, plans: '{{nodes.plan_fixes.content.plans}}' },
-        config: toolTimeout('apply_fixes'),
-      }),
-      toolStep('verify', 'verify_fix', {
-        description: `${CREW.rerunner.id}: reruns each applied fix on its branch and keeps or reverts it`,
-        arguments: { nightId: NIGHT, cycleId: CYCLE, reruns: RERUNS },
-        config: toolTimeout('verify'),
-      }),
-      toolStep('report', 'write_report', {
-        description: said(CREW.reportWriter),
-        arguments: { nightId: NIGHT, cycleId: CYCLE },
-        config: toolTimeout('report'),
-      }),
+      workerStep('plan_fixes'),
+      workerStep('apply_fixes'),
+      workerStep('verify'),
+      workerStep('report'),
       agentStep('brief', crewAgent(CREW.reporter, 'Reporter agent', REPORTER_INSTRUCTIONS), {
         inline: true,
         description: said(CREW.reporter),
