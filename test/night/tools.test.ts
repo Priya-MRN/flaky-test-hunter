@@ -177,6 +177,41 @@ test('plan_fixes reads the model leniently, falls back to heuristics and never f
   assert.ok(garbage.every((plan) => plan.source === 'heuristic'));
 });
 
+test('plan_fixes: per-test answers, agreement with the rules, both categories kept on a disagreement, the rate in the report', async (t) => {
+  const env = setup(t);
+  await env.call('prepare_workspace', { nightId: NIGHT });
+  writeClassification(env, SAMPLE_CLASSIFICATION);
+  const diagnosis = [
+    { test: IDS.broken, answer: '{"category": "real-bug", "evidence": "quantity > BULK_THRESHOLD"}' },
+    { test: IDS.random, answer: '{"category": "random", "evidence": "randomInt(1, 11)"}' },
+    { test: IDS.sharedSecond, answer: 'I think it is fine.' },
+    { test: IDS.timing, answer: '{"category": "random", "evidence": "randomInt(3, 8)"}' },
+  ];
+  const result = await env.call('plan_fixes', { nightId: NIGHT, cycleId: CYCLE, diagnosis });
+  const plans = result.plans as Plan[];
+  const pick = (file: string) => [byFile(plans, file).category, byFile(plans, file).source];
+  assert.deepEqual(pick('test/broken-always.test.js'), ['real-bug', 'model']);
+  assert.deepEqual(pick('test/flaky-random.test.js'), ['random', 'model']);
+  assert.deepEqual(pick('test/flaky-shared-state.test.js'), ['shared-state', 'heuristic'], 'no usable answer');
+  assert.deepEqual(pick('test/flaky-timing.test.js'), ['timing', 'model+heuristic-disagree'], 'the rules win a disagreement');
+  assert.deepEqual(result.agreement, { agreed: 2, total: 4, unanswered: 1 });
+
+  const timing = env.ledger().all().find((entry) => entry.state === 'planned' && (entry.data as JsonObject).file === 'test/flaky-timing.test.js');
+  assert.deepEqual([(timing?.data as JsonObject).modelCategory, (timing?.data as JsonObject).heuristicCategory], ['random', 'timing']);
+  const saved = JSON.parse(readFileSync(join(env.runsDir, NIGHT, 'cycles', CYCLE, 'diagnosis.json'), 'utf8'));
+  assert.equal(saved.tests.find((item: JsonObject) => item.test === IDS.sharedSecond).answer, 'I think it is fine.', 'the raw model answer is kept');
+
+  writeFileSync(
+    join(env.runsDir, NIGHT, 'history.json'),
+    JSON.stringify({ cycles: [CYCLE], tests: Object.fromEntries(SAMPLE_CLASSIFICATION.map((s) => [s.id, { ...s, firstCycle: CYCLE, lastCycle: CYCLE }])) }),
+  );
+  const report = await env.call('write_report', { nightId: NIGHT, cycleId: CYCLE });
+  const text = readFileSync(report.reportPath as string, 'utf8');
+  assert.match(text, /Triage, cycle c1: triage-agent agreed with the rules on 2 of 4 tests \(1 without a usable answer\)\./);
+  assert.match(text, /\| timing \| model\+heuristic-disagree \|/);
+  assert.match(report.summary as string, /triage-agent agreed with the rules on 2 of 4 tests/);
+});
+
 test('apply_fix twice gives one commit and one applied entry per Fix-Key; broken stays unfixed', async (t) => {
   const env = setup(t);
   const plans = await planSample(env);

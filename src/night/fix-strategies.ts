@@ -52,8 +52,11 @@ function importStatement(entry: NamedImport, names: string[]): string {
   return `import { ${names.join(', ')} } from ${entry.quote}${entry.specifier}${entry.quote};`;
 }
 
-function localName(specifier: string): string {
-  return specifier.split(/\s+as\s+/).pop() ?? specifier;
+/** The local name of an import specifier: `a as b` -> `b`. Split on single whitespace runs, which is linear time. */
+export function localName(specifier: string): string {
+  const words = specifier.trim().split(/\s+/);
+  const as = words.lastIndexOf('as');
+  return as > 0 && as < words.length - 1 ? words.slice(as + 1).join(' ') : specifier;
 }
 
 const STRING_LITERAL_RE = /(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g;

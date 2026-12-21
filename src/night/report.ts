@@ -1,4 +1,5 @@
 import type { TestStats } from './classify.js';
+import { agreementSentence, type TriageAgreement } from './diagnosis.js';
 import type { LedgerEntry } from './ledger.js';
 import type { InfraError } from './suite.js';
 
@@ -24,9 +25,17 @@ export interface ReportInput {
   tests: readonly TestStats[];
   ledger: readonly LedgerEntry[];
   infraErrors: readonly CycleInfraError[];
+  /** Per cycle: how often the triage agent agreed with the rules. */
+  agreement?: readonly CycleAgreement[];
+}
+
+export interface CycleAgreement extends TriageAgreement {
+  cycleId: string;
 }
 
 export const SUMMARY_MAX_CHARS = 600;
+export const MORNING_BRIEF_HEADING = '## Morning brief (reporter-agent)';
+const MORNING_BRIEF_END = '\n\n---\n\n';
 const ASSERTION_MAX_CHARS = 300;
 
 function record(data: unknown): Record<string, unknown> {
@@ -95,6 +104,7 @@ export function renderReport(input: ReportInput): string {
     `Cycles: ${input.cycles.join(', ') || 'none'}.`,
     `Tests: ${input.tests.length} (stable ${countBy(input.tests, 'stable')}, flaky ${flaky.length}, broken ${broken.length}). ` +
       `Infrastructure errors: ${input.infraErrors.length} (not counted as test failures).`,
+    ...(input.agreement ?? []).map((cycle) => `Triage, cycle ${cycle.cycleId}: ${agreementSentence(cycle)}.`),
     '',
     '## Flaky tests',
     '',
@@ -121,6 +131,20 @@ export function renderReport(input: ReportInput): string {
   return `${lines.join('\n')}\n`;
 }
 
+/**
+ * The report with the morning brief at the top, under {@link MORNING_BRIEF_HEADING}. A brief already at the top is
+ * replaced, so this can run on every rewrite; an empty brief only removes the old one.
+ */
+export function withMorningBrief(report: string, brief: string | undefined): string {
+  let body = report;
+  if (body.startsWith(MORNING_BRIEF_HEADING)) {
+    const end = body.indexOf(MORNING_BRIEF_END);
+    body = end < 0 ? '' : body.slice(end + MORNING_BRIEF_END.length);
+  }
+  const text = (brief ?? '').trim().replaceAll(MORNING_BRIEF_END, '\n\n');
+  return text === '' ? body : `${MORNING_BRIEF_HEADING}\n\n${text}${MORNING_BRIEF_END}${body}`;
+}
+
 /** A plain one-paragraph summary, at most {@link SUMMARY_MAX_CHARS} characters. */
 export function summarize(input: ReportInput): string {
   const views = fixViews(input.ledger);
@@ -131,6 +155,7 @@ export function summarize(input: ReportInput): string {
     `${input.title}: ${input.tests.length} tests over ${input.cycles.length} cycle(s). ` +
     `Flaky: ${flaky.join(', ') || 'none'}. Needs a human (real bug): ${broken.join(', ') || 'none'}. ` +
     `Fixes: ${state('verified')} verified, ${state('reverted')} reverted, ${state('applied')} awaiting verification, ${state('skipped')} skipped. ` +
-    `Infrastructure errors: ${input.infraErrors.length}.`;
+    `Infrastructure errors: ${input.infraErrors.length}.` +
+    (input.agreement?.length ? ` Latest cycle: ${agreementSentence(input.agreement[input.agreement.length - 1])}.` : '');
   return summary.length > SUMMARY_MAX_CHARS ? `${summary.slice(0, SUMMARY_MAX_CHARS - 1)}…` : summary;
 }

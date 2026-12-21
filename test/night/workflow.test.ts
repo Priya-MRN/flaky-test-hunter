@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AgentSpec, AgentWorkflowNode, ToolDefinition } from '@future-agi/omega-core';
 import { NIGHT_TOOL_NAMES, pickNightTools } from '../../src/night/load-tools.js';
-import { CREW_MODEL, CYCLE_WORKFLOW_ID, STEP_RETRY, STEP_TIMEOUT_MS, crewRoster, cycleWorkflow, summaryFromBriefInput } from '../../src/night/workflow.js';
+import { CREW_MODEL, CYCLE_WORKFLOW_ID, STEP_RETRY, STEP_TIMEOUT_MS, crewRoster, cycleWorkflow, summaryFromBriefInput, TRIAGE_CALL_TIMEOUT_MS, triageOneWorkflow } from '../../src/night/workflow.js';
 
 const NODE_IDS = ['input', 'prepare', 'rerun', 'classify', 'diagnose', 'plan_fixes', 'apply_fixes', 'verify', 'report', 'brief', 'final'];
 const TOOL_OF: Record<string, string> = {
@@ -33,15 +33,22 @@ test('graph: node ids and order, crew agents without tools, step timeouts and re
     assert.equal(node.kind, 'tool', id);
     assert.equal(node.config?.tool, toolName, id);
   }
-  for (const id of ['diagnose', 'brief']) {
-    const node = nodeById(id);
+  // diagnose is a map step: the triage agent is asked once per failing test, in the per-test child workflow.
+  const diagnose = nodeById('diagnose');
+  assert.equal(diagnose.kind, 'map');
+  assert.equal(diagnose.config?.maxConcurrency, 1, 'one model call at a time on the local model');
+  const ask = triageOneWorkflow().workflow.nodes.find((node) => node.id === 'ask');
+  assert.ok(ask);
+  for (const [id, node] of [['diagnose/ask', ask], ['brief', nodeById('brief')]] as const) {
     const agent = node.config?.agent as unknown as AgentSpec;
     assert.equal(node.kind, 'agent', id);
     assert.deepEqual(agent.tools, [], id);
     assert.equal(agent.model, CREW_MODEL, id);
+    assert.equal(agent.temperature, 0, id);
     assert.equal(typeof node.onError, 'function', `${id} falls back instead of failing`);
   }
-  assert.equal((nodeById('diagnose').config?.agent as unknown as AgentSpec).id, 'triage-agent');
+  assert.equal(ask.config?.timeoutMs, TRIAGE_CALL_TIMEOUT_MS, 'each triage call has its own budget and fallback');
+  assert.equal((ask.config?.agent as unknown as AgentSpec).id, 'triage-agent');
   assert.equal((nodeById('brief').config?.agent as unknown as AgentSpec).id, 'reporter-agent');
 
   for (const [id, timeoutMs] of Object.entries(STEP_TIMEOUT_MS)) assert.equal(nodeById(id).config?.timeoutMs, timeoutMs, id);

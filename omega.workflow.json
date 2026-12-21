@@ -62,19 +62,102 @@
     },
     {
       "id": "diagnose",
-      "kind": "agent",
+      "kind": "map",
       "description": "triage-agent: reads the classify excerpts and names each failure's cause",
       "config": {
-        "timeoutMs": 300000,
-        "input": "Failure excerpts (JSON):\n{{nodes.classify.content.excerpts}}",
-        "agent": {
-          "id": "triage-agent",
-          "name": "Triage agent",
-          "description": "reads the classify excerpts and names each failure's cause",
-          "instructions": "You diagnose failing tests. You get JSON excerpts of tests that failed in some or all reruns: id, file, kind, failRate, error and source.\nFor each excerpt name the cause as one category: random, timing, shared-state or real-bug (a test that fails every run is a real-bug).\nAnswer with JSON only: an array of {\"test\": <id>, \"category\": <category>, \"evidence\": <short quote from the error or source>, \"fix\": <one sentence>}.\nAnswer [] when there are no excerpts.",
-          "model": "ollama:llama3.2:3b",
-          "tools": []
-        }
+        "inputFrom": "nodes.classify.content.excerpts",
+        "workflow": {
+          "id": "triage-one",
+          "name": "Triage one test",
+          "version": "1",
+          "description": "The triage agent names the cause of one failing test.",
+          "entryNodeIds": [
+            "input"
+          ],
+          "outputNodeId": "answer",
+          "nodes": [
+            {
+              "id": "input",
+              "kind": "input",
+              "description": "One excerpt: {id, file, kind, failRate, error, source}."
+            },
+            {
+              "id": "ask",
+              "kind": "agent",
+              "description": "triage-agent: reads the classify excerpts and names each failure's cause",
+              "config": {
+                "timeoutMs": 240000,
+                "input": "Test: {{input.id}}\nFailed in {{input.failRate}} of the reruns (1 = every run).\nError:\n{{input.error}}\nSource:\n{{input.source}}",
+                "agent": {
+                  "id": "triage-agent",
+                  "name": "Triage agent",
+                  "description": "reads the classify excerpts and names each failure's cause",
+                  "instructions": "You name why ONE failing test fails.\nCategories: random (random values), timing (timeouts, sleeps, races), shared-state (state shared between tests), real-bug (the code is wrong; a test that fails every run is a real-bug).\nAnswer with ONE JSON object only, no other text: {\"category\": \"<category>\", \"evidence\": \"<short quote from the error or source>\"}\nExample: {\"category\": \"timing\", \"evidence\": \"Promise.race([job, sleep(5)])\"}",
+                  "model": "ollama:llama3.2:3b",
+                  "tools": [],
+                  "temperature": 0,
+                  "metadata": {
+                    "omega": {
+                      "framework": {
+                        "output": {
+                          "schema": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "category",
+                              "evidence"
+                            ],
+                            "properties": {
+                              "category": {
+                                "type": "string",
+                                "enum": [
+                                  "random",
+                                  "timing",
+                                  "shared-state",
+                                  "real-bug"
+                                ]
+                              },
+                              "evidence": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            }
+                          },
+                          "description": "The cause of one failing test."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "answer",
+              "kind": "output",
+              "description": "The test and the raw model answer.",
+              "config": {
+                "input": {
+                  "test": "{{input.id}}",
+                  "answer": "{{nodes.ask.content}}"
+                }
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "input-ask",
+              "source": "input",
+              "target": "ask"
+            },
+            {
+              "id": "ask-answer",
+              "source": "ask",
+              "target": "answer"
+            }
+          ]
+        },
+        "persistence": "stateless",
+        "maxConcurrency": 1
       }
     },
     {
@@ -87,7 +170,7 @@
         "arguments": {
           "nightId": "{{input.nightId}}",
           "cycleId": "{{input.cycleId}}",
-          "diagnosis": "{{nodes.diagnose.content}}"
+          "diagnosis": "{{nodes.diagnose}}"
         }
       }
     },
@@ -144,7 +227,8 @@
           "description": "writes the morning brief a human reads first",
           "instructions": "You write the morning brief for the team that owns this test suite.\nTurn the report summary you get into exactly 5 short lines: what ran, which tests are flaky, which need a human, which fixes are waiting on branches, and what to do first.\nUse only facts from the summary. Plain text, no markdown headings.",
           "model": "ollama:llama3.2:3b",
-          "tools": []
+          "tools": [],
+          "temperature": 0
         }
       }
     },
