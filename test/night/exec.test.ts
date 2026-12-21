@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
-import { planWorkCommand, runWorkCommand, type WorkCommand } from '../../src/night/exec.js';
+import { isAbsolute, join, resolve } from 'node:path';
+import { DEFAULT_WORK_ROOT, defaultWorkRoot, planWorkCommand, runWorkCommand, type WorkCommand } from '../../src/night/exec.js';
+import { PROJECT_ROOT, isInside } from '../../src/sandbox.js';
 import { gitExecutable } from '../../src/tools/exec.js';
 import { tempDir } from './helpers.js';
 
@@ -16,6 +17,21 @@ function setup(t: import('node:test').TestContext): { root: string; clone: strin
   writeFileSync(join(clone, 'test', 'a.test.js'), '');
   return { root, clone, outside };
 }
+
+test('the default work root is inside the repo and FTH_WORK_ROOT overrides it', (t) => {
+  const saved = process.env.FTH_WORK_ROOT;
+  t.after(() => {
+    if (saved === undefined) delete process.env.FTH_WORK_ROOT;
+    else process.env.FTH_WORK_ROOT = saved;
+  });
+  delete process.env.FTH_WORK_ROOT;
+  assert.equal(DEFAULT_WORK_ROOT, join(PROJECT_ROOT, '.nightshift-work'));
+  assert.equal(defaultWorkRoot(), resolve(PROJECT_ROOT, '.nightshift-work'));
+  assert.ok(isInside(resolve(PROJECT_ROOT), defaultWorkRoot()), defaultWorkRoot());
+  const custom = join(tempDir(t), 'elsewhere');
+  process.env.FTH_WORK_ROOT = custom;
+  assert.equal(defaultWorkRoot(), resolve(custom));
+});
 
 test('refuses commands, git subcommands and options outside the allowlist', async (t) => {
   const { root, clone } = setup(t);

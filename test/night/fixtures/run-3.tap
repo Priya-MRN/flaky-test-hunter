@@ -4,7 +4,7 @@ not ok 1 - bulkDiscount applies at exactly the bulk threshold
   ---
   duration_ms: 1.7992
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\broken-always.test.js:5:1'
+  location: 'C:\\repo\\sample-target\\test\\broken-always.test.js:5:1'
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
@@ -17,7 +17,7 @@ not ok 1 - bulkDiscount applies at exactly the bulk threshold
   actual: 0
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/broken-always.test.js:6:10)
+    TestContext.<anonymous> (file:///C:/repo/sample-target/test/broken-always.test.js:6:10)
     Test.runInAsyncScope (node:async_hooks:226:14)
     Test.run (node:internal/test_runner/test:1201:25)
     Test.start (node:internal/test_runner/test:1096:17)
@@ -41,7 +41,7 @@ ok 2 - a small order stays under the small-order limit
       ---
       duration_ms: 4.7115
       type: 'test'
-      location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-shared-state.test.js:16:3'
+      location: 'C:\\repo\\sample-target\\test\\flaky-shared-state.test.js:16:3'
       failureType: 'testCodeFailure'
       error: |-
         Expected values to be strictly equal:
@@ -54,7 +54,7 @@ ok 2 - a small order stays under the small-order limit
       actual: 1
       operator: 'strictEqual'
       stack: |-
-        TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/flaky-shared-state.test.js:18:12)
+        TestContext.<anonymous> (file:///C:/repo/sample-target/test/flaky-shared-state.test.js:18:12)
         runNextTicks (node:internal/process/task_queues:65:5)
         process.processTimers (node:internal/timers:538:9)
         async Test.run (node:internal/test_runner/test:1208:7)
@@ -67,7 +67,7 @@ not ok 3 - visit counter
   ---
   duration_ms: 5.5945
   type: 'suite'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-shared-state.test.js:9:1'
+  location: 'C:\\repo\\sample-target\\test\\flaky-shared-state.test.js:9:1'
   failureType: 'subtestsFailed'
   error: '1 subtest failed'
   code: 'ERR_TEST_FAILURE'

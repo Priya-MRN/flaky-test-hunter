@@ -7,7 +7,8 @@ import { deniedGitOption, gitExecutable, runProcess, type Invocation, type Proce
  * the tools build every argument list themselves, and this module refuses anything else.
  */
 
-export const DEFAULT_WORK_ROOT = 'D:/LaravelProjectsWithDocker/income_stream/nightshift-work';
+/** Default work root: `<project>/.nightshift-work` (git-ignored). */
+export const DEFAULT_WORK_ROOT = path.join(PROJECT_ROOT, '.nightshift-work');
 export const DEFAULT_COMMAND_TIMEOUT_MS = 120_000;
 
 /** Where the disposable clones live: env `FTH_WORK_ROOT`, else {@link DEFAULT_WORK_ROOT}. */

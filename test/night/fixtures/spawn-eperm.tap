@@ -4,7 +4,7 @@ not ok 1 - test\\broken-always.test.js
   ---
   duration_ms: 11.0718
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\broken-always.test.js:1:1'
+  location: 'C:\\repo\\sample-target\\test\\broken-always.test.js:1:1'
   failureType: 'testCodeFailure'
   error: 'spawn EPERM'
   code: 'EPERM'
@@ -25,7 +25,7 @@ not ok 2 - test\\flaky-random.test.js
   ---
   duration_ms: 8.4007
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-random.test.js:1:1'
+  location: 'C:\\repo\\sample-target\\test\\flaky-random.test.js:1:1'
   failureType: 'testCodeFailure'
   error: 'spawn EPERM'
   code: 'EPERM'
@@ -46,7 +46,7 @@ not ok 3 - test\\flaky-shared-state.test.js
   ---
   duration_ms: 7.0682
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-shared-state.test.js:1:1'
+  location: 'C:\\repo\\sample-target\\test\\flaky-shared-state.test.js:1:1'
   failureType: 'testCodeFailure'
   error: 'spawn EPERM'
   code: 'EPERM'
@@ -67,7 +67,7 @@ not ok 4 - test\\flaky-timing.test.js
   ---
   duration_ms: 5.8548
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-timing.test.js:1:1'
+  location: 'C:\\repo\\sample-target\\test\\flaky-timing.test.js:1:1'
   failureType: 'testCodeFailure'
   error: 'spawn EPERM'
   code: 'EPERM'
@@ -88,7 +88,7 @@ not ok 5 - test\\stable-cart.test.js
   ---
   duration_ms: 4.5884
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\stable-cart.test.js:1:1'
+  location: 'C:\\repo\\sample-target\\test\\stable-cart.test.js:1:1'
   failureType: 'testCodeFailure'
   error: 'spawn EPERM'
   code: 'EPERM'
@@ -109,7 +109,7 @@ not ok 6 - test\\stable-slug.test.js
   ---
   duration_ms: 3.1243
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\stable-slug.test.js:1:1'
+  location: 'C:\\repo\\sample-target\\test\\stable-slug.test.js:1:1'
   failureType: 'testCodeFailure'
   error: 'spawn EPERM'
   code: 'EPERM'

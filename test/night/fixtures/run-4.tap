@@ -4,7 +4,7 @@ not ok 1 - bulkDiscount applies at exactly the bulk threshold
   ---
   duration_ms: 1.8029
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\broken-always.test.js:5:1'
+  location: 'C:\\repo\\sample-target\\test\\broken-always.test.js:5:1'
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
@@ -17,7 +17,7 @@ not ok 1 - bulkDiscount applies at exactly the bulk threshold
   actual: 0
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/broken-always.test.js:6:10)
+    TestContext.<anonymous> (file:///C:/repo/sample-target/test/broken-always.test.js:6:10)
     Test.runInAsyncScope (node:async_hooks:226:14)
     Test.run (node:internal/test_runner/test:1201:25)
     Test.start (node:internal/test_runner/test:1096:17)
