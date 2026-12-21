@@ -1,7 +1,8 @@
 {
-  "id": "flaky-test-hunter-workflow",
-  "name": "Flaky Test Hunter Workflow",
-  "description": "Engineering agent generated from builder brief. Signals: terminal. Brief: Overnight crew that reruns a test suite to find flaky tests, diagnoses the cause, fixes them and verifies the fix",
+  "id": "night-cycle",
+  "name": "Night shift cycle",
+  "version": "1",
+  "description": "One night-shift cycle: rerun the suite, classify, diagnose, plan, fix on branches, verify, report and brief.",
   "entryNodeIds": [
     "input"
   ],
@@ -10,190 +11,202 @@
     {
       "id": "input",
       "kind": "input",
-      "label": "User input",
-      "description": "Initial request or multimodal turn."
+      "description": "Cycle input: {nightId, cycleId, reruns}."
     },
     {
-      "id": "agent",
-      "kind": "agent",
-      "label": "Flaky Test Hunter",
-      "description": "Engineering agent generated from builder brief. Signals: terminal. Brief: Overnight crew that reruns a test suite to find flaky tests, diagnoses the cause, fixes them and verifies the fix",
+      "id": "prepare",
+      "kind": "tool",
+      "description": "workspace-keeper: prepares and verifies the disposable clone of the suite",
       "config": {
+        "timeoutMs": 120000,
+        "retry": {
+          "maxAttempts": 2,
+          "backoffMs": 2000
+        },
+        "tool": "prepare_workspace",
+        "arguments": {
+          "nightId": "{{input.nightId}}"
+        }
+      }
+    },
+    {
+      "id": "rerun",
+      "kind": "tool",
+      "description": "rerunner: reruns the suite (and each fix) many times and keeps the TAP files",
+      "config": {
+        "timeoutMs": 900000,
+        "retry": {
+          "maxAttempts": 2,
+          "backoffMs": 2000
+        },
+        "tool": "run_suite",
+        "arguments": {
+          "nightId": "{{input.nightId}}",
+          "cycleId": "{{input.cycleId}}",
+          "reruns": "{{input.reruns}}"
+        }
+      }
+    },
+    {
+      "id": "classify",
+      "kind": "tool",
+      "description": "classifier: sorts tests into stable, flaky and broken from the reruns",
+      "config": {
+        "timeoutMs": 120000,
+        "tool": "classify_results",
+        "arguments": {
+          "nightId": "{{input.nightId}}",
+          "cycleId": "{{input.cycleId}}"
+        }
+      }
+    },
+    {
+      "id": "diagnose",
+      "kind": "agent",
+      "description": "triage-agent: reads the classify excerpts and names each failure's cause",
+      "config": {
+        "timeoutMs": 300000,
+        "input": "Failure excerpts (JSON):\n{{nodes.classify.content.excerpts}}",
         "agent": {
-          "id": "flaky-test-hunter",
-          "name": "Flaky Test Hunter",
-          "instructions": "Operate as Overnight Crew Agent. User goal: Overnight crew that reruns a test suite to find flaky tests, diagnoses the cause, fixes them and verifies the fix. Convert each request into an explicit plan before using tools. Assemble cited context from memory and attached files before making decisions. Prefer deterministic workflow steps for routing, checks, approvals, and finalization. Use tools only when their output is needed and summarize the evidence they return. Escalate or ask for approval before risky, irreversible, external, or policy-sensitive actions. For terminal work, inspect first, edit minimally, run targeted verification, and preserve unrelated user changes.",
+          "id": "triage-agent",
+          "name": "Triage agent",
+          "description": "reads the classify excerpts and names each failure's cause",
+          "instructions": "You diagnose failing tests. You get JSON excerpts of tests that failed in some or all reruns: id, file, kind, failRate, error and source.\nFor each excerpt name the cause as one category: random, timing, shared-state or real-bug (a test that fails every run is a real-bug).\nAnswer with JSON only: an array of {\"test\": <id>, \"category\": <category>, \"evidence\": <short quote from the error or source>, \"fix\": <one sentence>}.\nAnswer [] when there are no excerpts.",
           "model": "ollama:llama3.2:3b",
-          "description": "Engineering agent generated from builder brief. Signals: terminal. Brief: Overnight crew that reruns a test suite to find flaky tests, diagnoses the cause, fixes them and verifies the fix",
-          "modalities": [
-            "text",
-            "file",
-            "event"
-          ],
-          "memory": {
-            "enabled": true,
-            "scopes": [
-              "agent",
-              "workspace",
-              "session"
-            ],
-            "kinds": [
-              "semantic",
-              "procedural",
-              "episodic"
-            ],
-            "topK": 12,
-            "contextBudget": 1800,
-            "writeUserMessages": true,
-            "writeAssistantMessages": true,
-            "tags": [
-              "engineering",
-              "terminal"
-            ]
-          },
-          "learning": {
-            "mode": "supervised",
-            "minConfidence": 0.84,
-            "promoteAfter": 4,
-            "scopes": [
-              "agent",
-              "workspace"
-            ],
-            "reviewRequiredFor": [
-              "safety",
-              "procedure",
-              "code-review"
-            ]
-          },
-          "sandbox": {
-            "mode": "docker",
-            "image": "node:22-bookworm",
-            "root": ".omega/workspace",
-            "network": "none",
-            "timeoutMs": 120000,
-            "inheritEnv": false,
-            "commandAllowlist": [
-              "node",
-              "python3",
-              "pnpm",
-              "npm",
-              "git",
-              "rg"
-            ]
-          },
-          "guardrails": [
-            {
-              "id": "no-secrets",
-              "description": "Never reveal credentials, raw tokens, private keys, or hidden system data.",
-              "severity": "block",
-              "builtin": "secrets"
-            },
-            {
-              "id": "preserve-user-work",
-              "description": "Never revert unrelated user changes or delete unverified files.",
-              "severity": "warn"
-            },
-            {
-              "id": "test-before-finish",
-              "description": "Run relevant verification before declaring completion.",
-              "severity": "warn"
-            }
-          ],
-          "metadata": {
-            "omegaBuilderBrief": {
-              "source": "brief-compiler",
-              "brief": "Overnight crew that reruns a test suite to find flaky tests, diagnoses the cause, fixes them and verifies the fix",
-              "category": "engineering",
-              "signals": [
-                "terminal"
-              ],
-              "tools": [
-                "terminal_exec",
-                "terminal_read",
-                "terminal_write",
-                "terminal_list"
-              ],
-              "skills": [
-                "repo-inspection",
-                "test-driven-debugging"
-              ],
-              "handoffs": [],
-              "recommendedTools": [
-                "terminal_exec",
-                "terminal_read",
-                "terminal_write",
-                "terminal_list"
-              ],
-              "recommendedSkills": [
-                "repo-inspection",
-                "test-driven-debugging"
-              ],
-              "recommendedHandoffs": [],
-              "guardrails": [
-                "no-secrets",
-                "preserve-user-work",
-                "test-before-finish"
-              ]
-            },
-            "omegaInit": {
-              "source": "omega init",
-              "brief": "Overnight crew that reruns a test suite to find flaky tests, diagnoses the cause, fixes them and verifies the fix",
-              "generatedAt": "2026-12-18T15:59:45.685Z",
-              "sandboxMode": "local",
-              "sandboxNote": "Sandbox: docker (node:22-bookworm), network none: a local sandbox cannot enforce network \"none\" on this host (no network confinement mechanism on Windows), and Docker 29.10.1 can enforce it"
-            },
-            "omegaSchemaVersion": "2026-05-25",
-            "omegaSchemaArtifactKind": "agent_spec"
-          },
-          "tools": [
-            "terminal_exec",
-            "terminal_read",
-            "terminal_write",
-            "terminal_list"
-          ],
-          "skills": [
-            "repo-inspection",
-            "test-driven-debugging"
-          ]
+          "tools": []
+        }
+      }
+    },
+    {
+      "id": "plan_fixes",
+      "kind": "tool",
+      "description": "fix-planner: turns the diagnosis (or heuristics) into fix plans with stable fix keys",
+      "config": {
+        "timeoutMs": 120000,
+        "tool": "plan_fixes",
+        "arguments": {
+          "nightId": "{{input.nightId}}",
+          "cycleId": "{{input.cycleId}}",
+          "diagnosis": "{{nodes.diagnose.content}}"
+        }
+      }
+    },
+    {
+      "id": "apply_fixes",
+      "kind": "tool",
+      "description": "fixer: applies each fix on its own nightshift branch, once",
+      "config": {
+        "timeoutMs": 300000,
+        "tool": "apply_fix",
+        "arguments": {
+          "nightId": "{{input.nightId}}",
+          "plans": "{{nodes.plan_fixes.content.plans}}"
+        }
+      }
+    },
+    {
+      "id": "verify",
+      "kind": "tool",
+      "description": "rerunner: reruns each applied fix on its branch and keeps or reverts it",
+      "config": {
+        "timeoutMs": 900000,
+        "tool": "verify_fix",
+        "arguments": {
+          "nightId": "{{input.nightId}}",
+          "cycleId": "{{input.cycleId}}",
+          "reruns": "{{input.reruns}}"
+        }
+      }
+    },
+    {
+      "id": "report",
+      "kind": "tool",
+      "description": "report-writer: writes the cycle report and the morning report",
+      "config": {
+        "timeoutMs": 120000,
+        "tool": "write_report",
+        "arguments": {
+          "nightId": "{{input.nightId}}",
+          "cycleId": "{{input.cycleId}}"
+        }
+      }
+    },
+    {
+      "id": "brief",
+      "kind": "agent",
+      "description": "reporter-agent: writes the morning brief a human reads first",
+      "config": {
+        "timeoutMs": 300000,
+        "input": "Report summary:\n{{nodes.report.content.summary}}",
+        "agent": {
+          "id": "reporter-agent",
+          "name": "Reporter agent",
+          "description": "writes the morning brief a human reads first",
+          "instructions": "You write the morning brief for the team that owns this test suite.\nTurn the report summary you get into exactly 5 short lines: what ran, which tests are flaky, which need a human, which fixes are waiting on branches, and what to do first.\nUse only facts from the summary. Plain text, no markdown headings.",
+          "model": "ollama:llama3.2:3b",
+          "tools": []
         }
       }
     },
     {
       "id": "final",
       "kind": "output",
-      "label": "Final output",
-      "description": "Stable workflow result returned to callers.",
+      "description": "The morning brief of this cycle.",
       "config": {
-        "inputFrom": "nodes.agent"
+        "inputFrom": "nodes.brief.content"
       }
     }
   ],
   "edges": [
     {
-      "id": "input-agent",
+      "id": "input-prepare",
       "source": "input",
-      "target": "agent",
-      "kind": "next"
+      "target": "prepare"
     },
     {
-      "id": "agent-final",
-      "source": "agent",
-      "target": "final",
-      "kind": "next"
+      "id": "prepare-rerun",
+      "source": "prepare",
+      "target": "rerun"
+    },
+    {
+      "id": "rerun-classify",
+      "source": "rerun",
+      "target": "classify"
+    },
+    {
+      "id": "classify-diagnose",
+      "source": "classify",
+      "target": "diagnose"
+    },
+    {
+      "id": "diagnose-plan-fixes",
+      "source": "diagnose",
+      "target": "plan_fixes"
+    },
+    {
+      "id": "plan-fixes-apply-fixes",
+      "source": "plan_fixes",
+      "target": "apply_fixes"
+    },
+    {
+      "id": "apply-fixes-verify",
+      "source": "apply_fixes",
+      "target": "verify"
+    },
+    {
+      "id": "verify-report",
+      "source": "verify",
+      "target": "report"
+    },
+    {
+      "id": "report-brief",
+      "source": "report",
+      "target": "brief"
+    },
+    {
+      "id": "brief-final",
+      "source": "brief",
+      "target": "final"
     }
-  ],
-  "metadata": {
-    "source": "omega-init",
-    "agentId": "flaky-test-hunter",
-    "modalities": [
-      "text",
-      "file",
-      "event"
-    ],
-    "tools": [],
-    "skills": [],
-    "handoffs": [],
-    "omegaSchemaVersion": "2026-05-25",
-    "omegaSchemaArtifactKind": "workflow"
-  }
+  ]
 }
