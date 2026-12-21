@@ -20,8 +20,9 @@ export interface ProcessOutcome {
   timedOut: boolean;
 }
 
-const TAP_EXT = '.tap';
-const INFRA_EXT = '.infra.json';
+/** Record file extensions under `<outDir>/<run index>/`: a run's TAP output, or why it is an infra error. */
+export const TAP_EXT = '.tap';
+export const INFRA_EXT = '.infra.json';
 const TEST_FILE_RE = /\.test\.[cm]?js$/;
 const TRUNCATED_RE = /truncated output\?/;
 /** One file per process, run in-process: no extra child process per file and the plain TAP shape. */

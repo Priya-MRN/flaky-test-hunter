@@ -30,6 +30,39 @@ to implemented.
 
 Model id: `echo`.
 
+## Pull-the-plug demo
+
+The night shift saves a checkpoint after every workflow step, so a hard kill loses at most the step in flight.
+Automated: `npm run plug-test` starts a shift on a fresh night `plug-<date-time>`, kills its process tree as soon
+as cycle `c1` starts `apply_fixes`, restarts it, checks the resume and writes `runs/<night>/plug-test-result.md`.
+It respects `FTH_RUNS_DIR` and `FTH_WORK_ROOT`, and exits 1 on any FAIL.
+
+By hand, in PowerShell from the project folder (the clone is under `FTH_WORK_ROOT`, by default
+`..\nightshift-work`):
+
+```powershell
+# Terminal 1: start a shift
+npm run shift -- --night plug --hours 0.5 --reruns 20 --interval-min 1 --new
+
+# Terminal 2: wait for a line with "workflow.step.started" and "nodeId":"apply_fixes"
+Get-Content runs\plug\shift.log.jsonl -Wait -Tail 5
+
+# Pull the plug: kill the whole tree, no graceful shutdown
+& "$env:SystemRoot\System32\taskkill.exe" /PID (Get-Content runs\plug\shift.pid) /T /F
+
+# The checkpoint it will resume from: phase, superstep, completedNodeIds, nextNodeIds
+(Get-Content runs\plug\cycles\c1\checkpoint.json | ConvertFrom-Json).checkpoint |
+  Select-Object id, phase, superstep, completedNodeIds, nextNodeIds
+
+# Terminal 1: the same command without --new; the log gets a "resumed" line naming that checkpoint
+npm run shift -- --night plug --hours 0.5 --reruns 20 --interval-min 1
+Select-String -Path runs\plug\shift.log.jsonl -Pattern '"kind":"resumed"'
+
+# After c1 ends: one "applied" entry per fixKey, and one Fix-Key commit per fixKey
+Get-Content runs\plug\ledger.jsonl
+git -C ..\nightshift-work\plug\sample-target log --all --reflog --grep "Fix-Key" --oneline
+```
+
 ## What Was Created
 
 - `omega.agent.json`: portable agent spec for `flaky-test-hunter`.
