@@ -1,5 +1,5 @@
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { statSync } from "node:fs";
 import path from "node:path";
 import { tool, type JsonObject, type ToolDefinition } from "@future-agi/omega-core";
 import {
@@ -36,29 +36,62 @@ export function deniedGitOption(args: readonly string[], extra: readonly string[
   return args.find((arg) => denied.some((option) => arg === option || arg.startsWith(`${option}=`) || (option === "-O" && arg.startsWith("-O"))));
 }
 
-function locateGit(): string {
-  const fromEnv = process.env.GIT_EXE?.trim();
+/** Windows install locations of git: an environment variable naming a base folder, and the path under it. */
+const WINDOWS_GIT_LOCATIONS: readonly (readonly [string, string])[] = [
+  ["ProgramFiles", "Git\\cmd\\git.exe"],
+  ["ProgramFiles", "Git\\bin\\git.exe"],
+  ["ProgramFiles(x86)", "Git\\cmd\\git.exe"],
+  ["LOCALAPPDATA", "Programs\\Git\\cmd\\git.exe"]
+];
+const POSIX_GIT_LOCATIONS: readonly string[] = ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"];
+
+function isFile(file: string): boolean {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** The fixed absolute locations where git is looked for on `platform`, in order. */
+export function gitCandidates(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string[] {
+  if (platform !== "win32") return [...POSIX_GIT_LOCATIONS];
+  return WINDOWS_GIT_LOCATIONS.flatMap(([variable, relative]) => {
+    const base = env[variable]?.trim();
+    return base && path.win32.isAbsolute(base) ? [path.win32.join(base, relative)] : [];
+  });
+}
+
+/**
+ * Finds git without spawning anything by name (so no PATH lookup): env `GIT_EXE` (an absolute path
+ * of an existing file) wins, else the first of {@link gitCandidates} that exists.
+ */
+export function findGit(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, exists: (file: string) => boolean = isFile): string {
+  const pathApi = platform === "win32" ? path.win32 : path.posix;
+  const fromEnv = env.GIT_EXE?.trim();
   if (fromEnv) {
-    if (!path.isAbsolute(fromEnv) || !existsSync(fromEnv)) throw new SandboxError(`GIT_EXE "${fromEnv}" must be the absolute path of an existing file.`);
+    if (!pathApi.isAbsolute(fromEnv) || !exists(fromEnv)) throw new SandboxError(`GIT_EXE "${fromEnv}" must be the absolute path of an existing file.`);
     return fromEnv;
   }
-  try {
-    const finder = process.platform === "win32" ? "where.exe" : "which";
-    const output = execFileSync(finder, ["git"], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
-    const found = output.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== "" && path.isAbsolute(line));
-    if (found) return found;
-  } catch {
-    // Reported below.
-  }
-  throw new SandboxError("git was not found on PATH; set GIT_EXE to its absolute path.");
+  const candidates = gitCandidates(env, platform);
+  const found = candidates.find((file) => exists(file));
+  if (found) return found;
+  throw new SandboxError(`git was not found in any fixed location (${candidates.join(", ") || "none"}); set GIT_EXE to the absolute path of git.`);
 }
 
 let gitPath: string | undefined;
 
-/** Absolute path of git, looked up once per process (env `GIT_EXE` wins) instead of on every call. */
+/** Absolute path of git, resolved once per process by {@link findGit} instead of on every call. */
 export function gitExecutable(): string {
-  gitPath ??= locateGit();
+  gitPath ??= findGit();
   return gitPath;
+}
+
+/** Absolute path of taskkill.exe under the Windows system folder, never a PATH lookup. */
+function taskkillExecutable(): string {
+  const systemRoot = process.env.SystemRoot?.trim();
+  const base = systemRoot && path.win32.isAbsolute(systemRoot) ? systemRoot : "C:\\Windows";
+  return path.win32.join(base, "System32", "taskkill.exe");
 }
 
 /** Checks a request against the allowlist and returns what to spawn. Throws for anything else. */
@@ -93,7 +126,7 @@ function sandboxEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.Proces
 function killTree(pid: number | undefined): void {
   if (pid === undefined) return;
   if (process.platform === "win32") {
-    spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { shell: false, windowsHide: true, stdio: "ignore" }).on("error", () => undefined);
+    spawn(taskkillExecutable(), ["/pid", String(pid), "/T", "/F"], { shell: false, windowsHide: true, stdio: "ignore" }).on("error", () => undefined);
     return;
   }
   try {
