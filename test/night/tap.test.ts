@@ -128,6 +128,28 @@ test('truncated input never throws and reports what is missing', () => {
   assert.ok(run.warnings.some((warning) => warning.includes('Unterminated YAML')), run.warnings.join('; '));
 });
 
+test('pathological lines parse in linear time with the same results', () => {
+  const many = 50_000;
+  const cases: [string, () => unknown][] = [
+    ['spaces after ok', () => parseTap(`ok${' '.repeat(many)}\rx`, 0)],
+    ['spaces between ok and a digit run', () => parseTap(`ok ${'1'.repeat(many)}${' '.repeat(many)}\r`, 0)],
+    ['repeated hashes', () => parseTap(`ok 1 - ${'#'.repeat(many)}`, 0)],
+    ['repeated hash and spaces', () => parseTap(`ok 1 - ${'# '.repeat(many)}x`, 0)],
+    ['repeated :digits', () => locationToFile(`/a/b.test.js${':1'.repeat(many)}x`)],
+    ['repeated trailing slashes', () => locationToFile('/a/test/b.test.js:1:1', `/a${'/'.repeat(many)}x`)],
+  ];
+  for (const [label, run] of cases) {
+    const started = performance.now();
+    run();
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < 100, `${label} took ${elapsed.toFixed(1)} ms`);
+  }
+  assert.deepEqual(parseTap(`ok 1 - ${'# '.repeat(many)}SKIP`, 0).results[0].directive, 'skip');
+  assert.equal(parseTap(`ok${' '.repeat(many)}\rx`, 0).results[0].name, 'x');
+  assert.equal(parseTap(`ok - a\u2028b`, 0).results.length, 0);
+  assert.equal(locationToFile(`/srv/test/a.test.js${':1'.repeat(3)}`), 'test/a.test.js:1');
+});
+
 test('malformed input returns warnings instead of throwing', () => {
   assert.deepEqual(parseTap('', 0), { runIndex: 0, results: [], warnings: [] });
   const run = parseTap('garbage\n# Subtest: lost\n    ok', 1);

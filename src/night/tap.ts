@@ -43,8 +43,13 @@ interface TapPoint {
 const INDENT_PER_LEVEL = 4;
 const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'spec']);
 const TEST_FILE_RE = /\.(?:c|m)?[jt]sx?$/i;
-const POINT_RE = /^(not )?ok\b\s*(\d+)?\s*(?:-\s*)?(.*)$/;
-const DIRECTIVE_RE = /(?<!\\)#\s*(SKIP|TODO)\b.*$/i;
+// Sticky single-quantifier patterns, applied at a known index, so every scan is linear.
+const SPACES_RE = /\s*/y;
+const DIGITS_RE = /\d*/y;
+const DIRECTIVE_WORD_RE = /(SKIP|TODO)\b/iy;
+const WORD_CHAR_RE = /\w/;
+/** Characters `.` does not match; a description containing one is not a test point. */
+const LINE_TERMINATOR_RE = /[\n\r\u2028\u2029]/;
 const YAML_KEY_RE = /^([A-Za-z_][\w-]*):(?:\s(.*))?$/;
 const IGNORED_LINE_RE = /^(?:TAP version \d+|\d+\.\.\d+|#.*)$/;
 const ID_SEPARATOR = ' > ';
@@ -54,6 +59,57 @@ const TAP_ESCAPES: Record<string, string> = { n: '\n', t: '\t', r: '\r', b: '\b'
 /** Reverses the Node TAP reporter's escaping of names (`\\`, `\#`, `\n`, ...). */
 function unescapeTap(text: string): string {
   return text.replace(/\\(.)/g, (_match, ch: string) => TAP_ESCAPES[ch] ?? ch);
+}
+
+/** The index after the run of `sticky` (a sticky, possibly-empty pattern) that starts at `from`. */
+function skip(text: string, from: number, sticky: RegExp): number {
+  sticky.lastIndex = from;
+  return sticky.exec(text) ? sticky.lastIndex : from;
+}
+
+/**
+ * Parses a trimmed test point line: `ok` or `not ok`, an optional number, an optional `-`, then the
+ * description. Returns undefined for any other line.
+ */
+function parsePoint(content: string): { ok: boolean; description: string } | undefined {
+  const ok = content.startsWith('ok');
+  if (!ok && !content.startsWith('not ok')) return undefined;
+  let i = ok ? 'ok'.length : 'not ok'.length;
+  if (WORD_CHAR_RE.test(content.charAt(i))) return undefined;
+  i = skip(content, i, SPACES_RE);
+  i = skip(content, i, DIGITS_RE);
+  i = skip(content, i, SPACES_RE);
+  if (content.charAt(i) === '-') i = skip(content, i + 1, SPACES_RE);
+  const description = content.slice(i);
+  return LINE_TERMINATOR_RE.test(description) ? undefined : { ok, description };
+}
+
+/** Finds the first unescaped `# SKIP` / `# TODO` directive (case-insensitive) in a description. */
+function findDirective(description: string): { index: number; directive: 'skip' | 'todo' } | undefined {
+  for (let hash = description.indexOf('#'); hash !== -1; hash = description.indexOf('#', hash + 1)) {
+    if (description.charAt(hash - 1) === '\\') continue;
+    DIRECTIVE_WORD_RE.lastIndex = skip(description, hash + 1, SPACES_RE);
+    const word = DIRECTIVE_WORD_RE.exec(description);
+    if (word) return { index: hash, directive: word[1].toLowerCase() === 'skip' ? 'skip' : 'todo' };
+  }
+  return undefined;
+}
+
+/** Removes a trailing `:line` or `:line:col` from a location. */
+function stripLineCol(location: string): string {
+  let end = location.length;
+  for (let part = 0; part < 2; part += 1) {
+    const colon = location.lastIndexOf(':', end - 1);
+    if (colon < 0 || !/^\d+$/.test(location.slice(colon + 1, end))) break;
+    end = colon;
+  }
+  return location.slice(0, end);
+}
+
+function trimTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charAt(end - 1) === '/') end -= 1;
+  return text.slice(0, end);
 }
 
 function indentOf(line: string): number {
@@ -110,7 +166,7 @@ function normalizeFile(path: string): string {
 
 /** Turns a reporter `location` (absolute path or file URL, with `:line:col`) into a relative test file. */
 export function locationToFile(location: string, rootDir?: string): string {
-  let path = location.trim().replace(/(?::\d+){1,2}$/, '');
+  let path = stripLineCol(location.trim());
   if (path.startsWith('file://')) {
     try {
       path = fileURLToPath(path);
@@ -120,7 +176,7 @@ export function locationToFile(location: string, rootDir?: string): string {
   }
   path = normalizeFile(path);
   if (rootDir) {
-    const root = `${normalizeFile(rootDir).replace(/\/+$/, '')}/`;
+    const root = `${trimTrailingSlashes(normalizeFile(rootDir))}/`;
     if (path.toLowerCase().startsWith(root.toLowerCase())) return path.slice(root.length);
   }
   const segments = path.split('/');
@@ -137,12 +193,9 @@ export function joinId(file: string, name: string): string {
 
 /** Splits a test point's description into its name and its SKIP/TODO directive. */
 function splitDirective(description: string): { name: string; directive?: 'skip' | 'todo' } {
-  const match = DIRECTIVE_RE.exec(description);
-  if (!match) return { name: unescapeTap(description.trim()) };
-  return {
-    name: unescapeTap(description.slice(0, match.index).trim()),
-    directive: match[1].toLowerCase() === 'skip' ? 'skip' : 'todo',
-  };
+  const found = findDirective(description);
+  if (!found) return { name: unescapeTap(description.trim()) };
+  return { name: unescapeTap(description.slice(0, found.index).trim()), directive: found.directive };
 }
 
 /** Collects the YAML block that may follow the test point at `lines[start - 1]`; returns it and the next index. */
@@ -179,13 +232,13 @@ function scan(lines: string[], warnings: string[]): TapPoint[] {
       childSeen[depth] = false;
       continue;
     }
-    const point = POINT_RE.exec(content);
+    const point = parsePoint(content);
     if (!point) {
       if (content.startsWith('Bail out!')) warnings.push(`Line ${i}: ${content}`);
       else if (content !== '' && !IGNORED_LINE_RE.test(content)) warnings.push(`Line ${i}: unrecognised TAP line`);
       continue;
     }
-    const { name, directive } = splitDirective(point[3]);
+    const { name, directive } = splitDirective(point.description);
     const namePath = [...subtestNames.slice(0, depth), name];
     if (namePath.length !== depth + 1) warnings.push(`Line ${i}: test point "${name}" is nested deeper than its parents`);
     const hasChildren = childSeen[depth] === true;
@@ -193,7 +246,7 @@ function scan(lines: string[], warnings: string[]): TapPoint[] {
     subtestNames.length = depth;
     childSeen.length = depth;
     const { yaml, next } = readYaml(lines, i, warnings, name);
-    points.push({ line: i, namePath, ok: point[1] === undefined, directive, hasChildren, yaml });
+    points.push({ line: i, namePath, ok: point.ok, directive, hasChildren, yaml });
     i = next;
   }
   for (const pending of subtestNames) {
