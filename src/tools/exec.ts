@@ -123,17 +123,29 @@ function sandboxEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.Proces
   return env;
 }
 
-function killTree(pid: number | undefined): void {
-  if (pid === undefined) return;
-  if (process.platform === "win32") {
-    spawn(taskkillExecutable(), ["/pid", String(pid), "/T", "/F"], { shell: false, windowsHide: true, stdio: "ignore" }).on("error", () => undefined);
-    return;
-  }
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch {
-    // Already gone.
-  }
+/**
+ * Kills a process and all its children hard: `taskkill /T /F` on Windows, SIGKILL to its process group
+ * elsewhere (the process must have been spawned `detached`). Resolves once the kill has been delivered.
+ */
+export function killTree(pid: number | undefined): Promise<void> {
+  return new Promise((resolve) => {
+    if (pid === undefined) {
+      resolve();
+      return;
+    }
+    if (process.platform === "win32") {
+      spawn(taskkillExecutable(), ["/pid", String(pid), "/T", "/F"], { shell: false, windowsHide: true, stdio: "ignore" })
+        .on("error", () => resolve())
+        .on("exit", () => resolve());
+      return;
+    }
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+    resolve();
+  });
 }
 
 class CappedText {
@@ -177,7 +189,7 @@ export function runProcess(invocation: Invocation, cwd: string, timeoutMs: numbe
 
     let fallback: NodeJS.Timeout | undefined;
     const stop = () => {
-      killTree(child.pid);
+      void killTree(child.pid);
       // If a grandchild keeps the pipes open, settle anyway shortly after the kill.
       fallback = setTimeout(() => finish(null, "SIGKILL"), 5_000);
     };
