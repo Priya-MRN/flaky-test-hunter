@@ -18,6 +18,12 @@ test('decideCategory: the model wins when it agrees or the rules say unknown; th
   assert.deepEqual(decideCategory(undefined, 'shared-state'), { category: 'shared-state', source: 'heuristic', heuristicCategory: 'shared-state', agreed: false });
 });
 
+test('decideCategory: rules shared-state beat model real-bug (regression: night-2026-12-21-0908)', () => {
+  const decision = decideCategory('real-bug', 'shared-state');
+  assert.equal(decision.category, 'shared-state');
+  assert.equal(decision.source, 'model+heuristic-disagree');
+});
+
 test('agreementOf counts agreements and missing answers; the sentence names both', () => {
   const agreement = agreementOf([decideCategory('random', 'random'), decideCategory('random', 'timing'), decideCategory(undefined, 'timing')]);
   assert.deepEqual(agreement, { agreed: 1, total: 3, unanswered: 1 });

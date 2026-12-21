@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { SuspectCategory } from './classify.js';
+import type { SuspectCategory, TestKind } from './classify.js';
 
 /**
  * One deterministic fix per flaky-test category. Every strategy edits the TEST file text only
@@ -20,6 +20,8 @@ export interface StrategyContext {
   readonly file?: string;
   /** Text of a module the test imports, by its specifier as written (`../src/cart.js`); undefined when unknown. */
   readonly readImport?: (specifier: string) => string | undefined;
+  /** How the test behaved over the reruns, when known; only a `broken` test fails on every run. */
+  readonly kind?: TestKind;
 }
 
 export type FixStrategy = (fileText: string, context?: StrategyContext) => FixResult;
@@ -225,12 +227,14 @@ function suspectLine(text: string, context: StrategyContext | undefined): string
   return undefined;
 }
 
-export const fixRealBug: FixStrategy = (text, context) =>
-  noChange(
-    text,
-    'Real bug: the test fails on every run, so the code under test is wrong, not the test. ' +
-      `Not auto-fixed (report only). Look at ${suspectLine(text, context) ?? 'the code this test imports'}.`,
-  );
+export const fixRealBug: FixStrategy = (text, context) => {
+  const look = `Look at ${suspectLine(text, context) ?? 'the code this test imports'}.`;
+  const why =
+    context?.kind === 'broken'
+      ? 'Real bug: the test fails on every run, so the code under test is wrong, not the test. Not auto-fixed (report only). '
+      : 'Real bug: categorised as a real bug; not auto-fixed (report only). ';
+  return noChange(text, why + look);
+};
 
 export const fixUnknown: FixStrategy = (text) => noChange(text, 'No fix strategy for an unknown cause; left for a human.');
 
