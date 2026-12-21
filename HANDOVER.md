@@ -1,35 +1,40 @@
 # Handover: Flaky Test Hunter
 
-Last updated: 2026-12-20. Read this first when picking the project up in a new session.
+Last updated: 2026-12-21. Read this first when picking the project up in a new session. `README.md` explains the project and every command; this file is the working state.
 
 ## What this is
 
-A personal learning project (not JKZ/PSC work, so no Jira ticket). It is an Omega agent, scaffolded by `omega init`, meant to become an "overnight crew": rerun a test suite, find flaky tests, diagnose them, fix them and verify the fix.
+A personal project (not JKZ/PSC work, so no Jira ticket), entered in the WeMakeDevs Night Shift hackathon. It is an Omega overnight crew: it reruns a test suite, finds flaky tests, diagnoses them, fixes them on `nightshift/*` branches of a disposable clone, verifies the fix and writes a morning report.
 
 - Folder: `D:\LaravelProjectsWithDocker\income_stream\flaky-test-hunter`
 - GitHub: https://github.com/Priya-MRN/flaky-test-hunter.git (set as `origin`)
-- Tools: Omega v1.5.0 (`omega`), Ollama v0.40.22. Tirion v0.5.0 is also installed but not used here.
+- Tools: Omega v1.5.0 (`omega`), Ollama v0.40.22. Tirion wrote the code; Claude Code governed (briefs, reviews, merges).
 
 ## State right now
 
 | Area | State |
 |---|---|
-| Model | `ollama:llama3.2:3b`, free and local, no API key. Set in `omega.agent.json` and in the agent copy inside `omega.workflow.json`. |
-| `quickstart.ts` | Builds the provider from the spec's model (it used to be hard-wired to `echo`). |
-| `npm start` | Worked on 2026-12-19: type check passed and the model gave a real answer. |
-| Studio (`omega dev`) | Worked on 2026-12-19 at http://127.0.0.1:4191/. Not running now. |
-| Tools | All four in `tools.ts` (`terminal_exec`, `terminal_read`, `terminal_write`, `terminal_list`) are still **stubs**: they return "stubbed" and do nothing. |
-| Evals | `omega.eval.json` still checks for the text "Echo:", so every case will fail with the real model. Not run. |
-| Workflow | One step: input → agent → output. |
-| Git | First commit `85df2fa` pushed to `main` on 2026-12-20. Repo is **public**, MIT licence. |
-| First-run posture | 82%. "Proof gates" and "Release packet" still need review. |
+| Model | `ollama:llama3.2:3b`, free and local, no API key (`CREW_MODEL` in `src/night/workflow.ts`, and `omega.agent.json`). |
+| Crew workflow | Built: 8 crew members (2 agents, 6 tool workers), cycle `prepare -> rerun -> classify -> diagnose -> plan_fixes -> apply_fixes -> verify -> report -> brief`, checkpoint after every step. `omega.workflow.json` is exported from it (`npm run workflow:export`) and validates. |
+| Night tools | Built in `src/night/tools.ts`: clone, reruns, classifier, fix planner with rules cross-check, fixer on `nightshift/*` branches, verifier, reports. Fix ledger `runs/<night>/ledger.jsonl`. |
+| Sandbox tools | The four `terminal_*` tools in `tools.ts` / `src/tools/` are real and sandboxed to `sample-target/` (no longer stubs). |
+| CLIs | `npm run cycle`, `npm run shift`, `npm run plug-test` (automated pull-the-plug test). |
+| Tests | `npm test` (unit tests in `test/` and `test/night/`). |
+| Evals | `omega.eval.json` has 8 real cases (diagnosis, stable, JSON format, 2 safety); `npm run eval:agent` runs them on Ollama with a 60% gate. |
+| Quality gate | SonarQube Cloud, "Sonar way" on `main`, `sample-target/` excluded. |
+| Docs | `README.md` rewritten for the hackathon submission on 2026-12-21. |
+| Git | Repo is **public**, MIT licence. Work is done on `tirion/lane-*` branches and merged into `main`. |
+| First-run posture | 82%. "Proof gates" and "Release packet" still need review (only needed for an Omega release, not for the hackathon). |
 
 ## Gotchas
 
 - **Ollama must be running.** After a reboot, start the Ollama app before `npm start` or Studio.
 - **`omega run` needs flags.** It won't pick Ollama from the spec alone:
   `omega run --spec omega.agent.json --backend ollama --model llama3.2:3b --input "..."`
-- **The 3B model is weak with tools.** In tests it printed tool calls as plain text instead of making them, and made up repo details. Expect to outgrow it.
+- **`omega eval` has no Ollama provider.** Use `npm run eval:agent` instead.
+- **The 3B model is weak with tools.** In tests it printed tool calls as plain text instead of making them, and made up repo details. That is why the crew agents get no tools and the rules cross-check the triage agent.
+- **Set `FTH_WORK_ROOT`.** Without it the clones go to the fixed default in `src/night/exec.ts` (`D:/LaravelProjectsWithDocker/income_stream/nightshift-work`), which only exists on this PC.
+- **PowerShell drops the `--`** of `npm run shift -- --night x`. `src/night/cli.ts` handles it, so the flags still work.
 - **PC limits:** 15.9 GB RAM, Intel HD 4600 graphics, so only small local models are practical.
 - **Claude subscription route not finished.** `omega login claude --oauth` failed because Omega can't use the `claude.cmd` npm shim. The fix is to pass the real binary:
   `omega login claude --oauth --claude-bin "$env:APPDATA\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe"`
@@ -41,16 +46,13 @@ A personal learning project (not JKZ/PSC work, so no Jira ticket). It is an Omeg
 
 None now. On 2026-12-20 the stock-list files (`handwritten-stock-list.txt`, `diary-stock-list.xlsx`, `ssm-stock-list.xlsx`, `missing-orders-check.xlsx`) were moved to `D:\LaravelProjectsWithDocker\income_stream\puvi`, outside this project.
 
-## Next steps (agreed plan)
+## Next steps (open items for the submission)
 
-1. ~~Connect a real model~~ (done: Ollama).
-2. **Make a tiny practice target:** a small folder with 3 or 4 tests, one of them flaky on purpose (for example, it fails at random).
-3. **Make `terminal_exec` real** so the agent can run that suite. Then ask it in Studio: "run the tests 10 times and tell me which ones fail sometimes". To move a tool from stub to real, replace it in `tools.ts` and delete its entry from `omega.capabilities.json`.
-4. **Make the other three tools real:** read, then list, then write last (it changes files).
-5. **Rewrite the evals** with real checks, such as "the agent names the flaky test".
-6. Only then: overnight runs, release checks (`omega first-run status --json`) and deploy.
+1. **Final 6-hour run log:** run `npm run shift -- --night <id> --hours 6.25 --reruns 20 --interval-min 10 --new` overnight and keep `runs/<id>/shift.log.jsonl` and `morning-report.md` as evidence.
+2. **Demo video:** show the crew, one cycle, the morning report and the pull-the-plug test.
+3. **Submission form:** fill it in, linking the GitHub repo and the SonarQube Cloud project.
 
-Also open: make the first commit and push to `origin` (needs a yes from the owner first).
+Pushing to `origin` still needs a yes from the owner first.
 
 ## Commands
 
@@ -58,7 +60,11 @@ Also open: make the first commit and push to `origin` (needs a yes from the owne
 omega doctor                                  # check setup
 npm start                                     # run the agent once
 omega dev                                     # open Studio in the browser
+npm test
 npm run typecheck
+npm run cycle -- --night demo --reruns 5      # one crew cycle
+npm run plug-test                             # automated pull-the-plug test
+npm run eval:agent                            # evals on Ollama
 omega validate --spec omega.agent.json --json
 omega workflow validate omega.workflow.json --json
 omega first-run status --json                 # what's left before release
