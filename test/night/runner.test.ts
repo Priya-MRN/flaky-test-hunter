@@ -2,8 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FileWorkflowRunStore } from '@future-agi/omega-core';
 import { atomicWriteJson } from '../../src/night/fsx.js';
-import { cycleFiles, nextCycleId, readSavedCheckpoint } from '../../src/night/runner.js';
-import { FLAKY_FIX_KEY, NIGHT, fakeNight, type FakeNight } from './fake-tools.js';
+import { readFileSync } from 'node:fs';
+import { MORNING_BRIEF_HEADING } from '../../src/night/report.js';
+import { CREW_OLLAMA, createCrewProvider, cycleFiles, nextCycleId, ollamaBaseUrl, readSavedCheckpoint } from '../../src/night/runner.js';
+import { CREW_MODEL, TRIAGE_CATEGORIES, TRIAGE_OUTPUT_SCHEMA } from '../../src/night/workflow.js';
+import { FLAKY_FIX_KEY, NIGHT, SCRIPTED_BRIEF, SCRIPTED_TRIAGE, fakeNight, isTriageRequest, promptOf, type FakeNight } from './fake-tools.js';
+import { IDS } from './helpers.js';
 
 const UP_TO_PLAN = ['input', 'prepare', 'rerun', 'classify', 'diagnose', 'plan_fixes'];
 
@@ -24,10 +28,18 @@ test('a cycle saves every checkpoint, logs every event and stores the run', asyn
   const outcome = await fake.run('c1');
   assert.equal(outcome.status, 'succeeded');
   assert.equal(savedCheckpoint(fake, 'c1')?.checkpoint.phase, 'finished');
-  assert.equal(fake.checkpointHistory('c1').length, 12, 'one per superstep plus the finished one');
+  assert.equal(
+    fake.checkpointHistory('c1').length,
+    12 + Object.keys(SCRIPTED_TRIAGE).length,
+    'one per superstep, one per triaged test (the map step saves its progress) and the finished one',
+  );
   assert.ok(fake.logLines().some((line) => line.kind === 'workflow.finished'));
   const plan = fake.calls.find((call) => call.name === 'plan_fixes');
-  assert.match(String(plan?.input.diagnosis), /flaky-random/, 'the model diagnosis reaches plan_fixes');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(plan?.input.diagnosis)),
+    Object.entries(SCRIPTED_TRIAGE).map(([test, answer]) => ({ test, answer })),
+    'one triage answer per failing test reaches plan_fixes',
+  );
   assert.equal(fake.ledger().get(FLAKY_FIX_KEY)?.state, 'verified');
   const runs = await storedRuns(fake);
   assert.deepEqual(runs.map((record) => record.run.status), ['succeeded']);
@@ -94,9 +106,52 @@ test('model down: the cycle succeeds and plan_fixes gets an empty diagnosis (heu
   assert.equal(outcome.status, 'succeeded');
   assert.ok(fake.modelCalls >= 2, 'both crew agents tried the model');
   const plan = fake.calls.find((call) => call.name === 'plan_fixes');
-  assert.equal(plan?.input.diagnosis, '');
+  assert.deepEqual(
+    (plan?.input.diagnosis as Array<{ answer: string }>).map((item) => item.answer),
+    ['', ''],
+    'every triage call fell back to an empty answer',
+  );
   const planned = fake.ledger().all().find((entry) => entry.state === 'planned');
   assert.equal((planned?.data as { source?: string } | undefined)?.source, 'heuristic');
   const [record] = await storedRuns(fake);
   assert.match(String(record.run.output), /^Morning report: night fake-night, cycle c1\./, 'the brief falls back to the report summary');
+  const report = readFileSync(fake.night.files.morningReport, 'utf8');
+  assert.ok(report.startsWith(`${MORNING_BRIEF_HEADING}\n\nMorning report: night fake-night, cycle c1.`), 'the fallback brief is on top');
+});
+
+test('the reporter-agent brief is written at the top of morning-report.md, once', async (t) => {
+  const fake = fakeNight(t);
+  await fake.run('c1');
+  await fake.run('c2');
+  const report = readFileSync(fake.night.files.morningReport, 'utf8');
+  assert.ok(report.startsWith(`${MORNING_BRIEF_HEADING}\n\n${SCRIPTED_BRIEF}\n\n---\n\n# Morning report: night fake-night, cycle c2.`), report);
+  assert.equal(report.split(MORNING_BRIEF_HEADING).length, 2, 'one brief, not one per cycle');
+  assert.equal(readFileSync(fake.night.files.briefFile, 'utf8'), `${SCRIPTED_BRIEF}\n`);
+});
+
+test('triage prompt shape: one short test per call, a JSON schema, temperature 0 and one example', async (t) => {
+  const fake = fakeNight(t);
+  await fake.run('c1');
+  const triage = fake.requests.filter(isTriageRequest);
+  assert.equal(triage.length, 2, 'one call per failing test');
+  for (const [index, id] of [IDS.random, IDS.timing].entries()) {
+    const request = triage[index];
+    const prompt = promptOf(request);
+    assert.ok(prompt.startsWith(`Test: ${id}\n`), prompt);
+    assert.equal([IDS.random, IDS.timing].filter((other) => prompt.includes(other)).length, 1, 'only its own test');
+    assert.ok(prompt.length < 2_000, `short prompt (${prompt.length} chars)`);
+    assert.equal(request.temperature, 0);
+    assert.deepEqual(request.responseFormat?.schema, TRIAGE_OUTPUT_SCHEMA);
+    const system = request.messages.filter((message) => message.role === 'system').map((message) => String(message.content)).join('\n');
+    assert.equal(system.match(/Example: \{/g)?.length, 1, 'exactly one short example');
+    for (const category of TRIAGE_CATEGORIES) assert.match(system, new RegExp(category));
+  }
+});
+
+test('createCrewProvider: Ollama with structured output at OLLAMA_HOST, and a longer first-byte limit', () => {
+  assert.equal(ollamaBaseUrl(undefined), 'http://localhost:11434');
+  assert.equal(ollamaBaseUrl(' 127.0.0.1:11434 '), 'http://127.0.0.1:11434');
+  assert.equal(ollamaBaseUrl('https://ollama.example/'), 'https://ollama.example');
+  assert.equal(createCrewProvider({ OLLAMA_HOST: '127.0.0.1:11434' }).id, CREW_MODEL);
+  assert.ok(CREW_OLLAMA.firstByteTimeoutMs > 60_000, 'above the 60 s default that cut the diagnose stream');
 });

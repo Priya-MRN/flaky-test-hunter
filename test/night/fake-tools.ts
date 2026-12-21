@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { echoModel, tool, type JsonObject, type ModelProvider, type ToolDefinition } from '@future-agi/omega-core';
+import { echoModel, tool, type JsonObject, type ModelProvider, type ModelRequest, type ToolDefinition } from '@future-agi/omega-core';
 import { atomicWriteFile } from '../../src/night/fsx.js';
 import { fixKeyFor, Ledger } from '../../src/night/ledger.js';
 import { createRunner, cycleFiles, runOrResumeCycle, type CycleOutcome, type CycleRequest, type NightRunner, type SavedCheckpoint } from '../../src/night/runner.js';
@@ -40,13 +40,29 @@ export interface FakeNight {
   readonly applyEffects: Map<string, number>;
   /** Model calls made so far. */
   modelCalls: number;
+  /** Every request the model got, in order. */
+  readonly requests: ModelRequest[];
   ledger(): Ledger;
   run(cycleId: string, request?: Partial<CycleRequest>): Promise<CycleOutcome>;
   logLines(): JsonObject[];
   checkpointHistory(cycleId: string): SavedCheckpoint[];
 }
 
-export const SCRIPTED_DIAGNOSIS = JSON.stringify([{ test: IDS.random, category: 'random', evidence: 'randomInt', fix: 'seed it' }]);
+/** What the scripted triage agent answers, per test id it finds in the prompt. */
+export const SCRIPTED_TRIAGE: Record<string, string> = {
+  [IDS.random]: '{"category": "random", "evidence": "randomInt(1, 10)"}',
+  [IDS.timing]: 'Sure! {"category": "timing", "evidence": "sleep(5)"}',
+};
+export const SCRIPTED_BRIEF = 'Ran 3 reruns. Flaky: flaky-random. Fix waiting on a branch.';
+
+export function isTriageRequest(request: ModelRequest): boolean {
+  return request.messages.some((message) => message.role === 'system' && String(message.content).includes('ONE failing test'));
+}
+
+export function promptOf(request: ModelRequest): string {
+  const last = request.messages.filter((message) => message.role === 'user').at(-1);
+  return typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content ?? '');
+}
 
 function readJsonl<T>(file: string): T[] {
   return readFileSync(file, 'utf8')
@@ -55,17 +71,25 @@ function readJsonl<T>(file: string): T[] {
     .map((line) => JSON.parse(line) as T);
 }
 
-function fakeModel(kind: FakeModel, onCall: () => void): ModelProvider {
+function fakeModel(kind: FakeModel, onCall: (request: ModelRequest) => void): ModelProvider {
   const base = echoModel(CREW_MODEL);
   if (kind === 'echo') return base;
   return {
     ...base,
-    async generate() {
-      onCall();
+    async generate(request: ModelRequest) {
+      onCall(request);
       if (kind === 'throwing') throw new Error('model down');
-      return { content: SCRIPTED_DIAGNOSIS };
+      if (!isTriageRequest(request)) return { content: SCRIPTED_BRIEF };
+      const prompt = promptOf(request);
+      const id = Object.keys(SCRIPTED_TRIAGE).find((testId) => prompt.includes(testId));
+      return { content: id ? SCRIPTED_TRIAGE[id] : 'I am not sure.' };
     },
   };
+}
+
+/** The fake plan_fixes calls a diagnosis "model" when any per-test answer has text. */
+function modelAnswered(diagnosis: unknown): boolean {
+  return Array.isArray(diagnosis) && diagnosis.some((item) => typeof (item as JsonObject).answer === 'string' && (item as JsonObject).answer !== '');
 }
 
 function nightTools(runsDir: string, fake: Pick<FakeNight, 'calls' | 'hooks' | 'applyEffects' | 'ledger'>): ToolDefinition[] {
@@ -90,10 +114,13 @@ function nightTools(runsDir: string, fake: Pick<FakeNight, 'calls' | 'hooks' | '
       flaky: [IDS.random],
       broken: [IDS.broken],
       infraErrors: 0,
-      excerpts: [{ id: IDS.random, file: FLAKY_FILE, kind: 'flaky', failRate: 0.3, error: 'expected total <= 70', source: 'randomInt(1, 10)' }],
+      excerpts: [
+        { id: IDS.random, file: FLAKY_FILE, kind: 'flaky', failRate: 0.3, error: 'expected total <= 70', source: 'randomInt(1, 10)' },
+        { id: IDS.timing, file: 'test/flaky-timing.test.js', kind: 'flaky', failRate: 0.2, error: "'timeout' !== 'race-condition'", source: 'sleep(5)' },
+      ],
     })),
     define('plan_fixes', (input) => {
-      const source = String(input.diagnosis).includes(IDS.random) ? 'model' : 'heuristic';
+      const source = modelAnswered(input.diagnosis) ? 'model' : 'heuristic';
       fake.ledger().record(FLAKY_FIX_KEY, 'planned', { file: FLAKY_FILE, category: 'random', source });
       return { plans: [{ test: IDS.random, file: FLAKY_FILE, category: 'random', fixKey: FLAKY_FIX_KEY, source }], dropped: 0 };
     }),
@@ -132,10 +159,12 @@ export function fakeNight(t: TestContext, model: FakeModel = 'scripted', now?: (
     hooks: {} as FakeHooks,
     applyEffects: new Map<string, number>(),
     modelCalls: 0,
+    requests: [] as ModelRequest[],
     ledger: () => new Ledger(ledgerFile),
   };
-  const provider = fakeModel(model, () => {
+  const provider = fakeModel(model, (request) => {
     fake.modelCalls += 1;
+    fake.requests.push(request);
   });
   const night = createRunner({ runsDir, nightId: NIGHT, tools: nightTools(runsDir, fake), providers: [provider], now });
   return Object.assign(fake, {

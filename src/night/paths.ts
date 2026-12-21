@@ -48,6 +48,8 @@ export interface NightPaths {
   readonly historyFile: string;
   readonly workspaceFile: string;
   readonly morningReport: string;
+  /** The reporter-agent's latest brief, put at the top of the morning report. */
+  readonly briefFile: string;
   readonly cyclesDir: string;
 }
 
@@ -60,6 +62,7 @@ export function nightPaths(config: NightConfig, nightId: string): NightPaths {
     historyFile: path.join(runDir, 'history.json'),
     workspaceFile: path.join(runDir, 'workspace.json'),
     morningReport: path.join(runDir, 'morning-report.md'),
+    briefFile: path.join(runDir, 'morning-brief.md'),
     cyclesDir: path.join(runDir, 'cycles'),
   };
 }
@@ -70,6 +73,8 @@ export interface CyclePaths {
   readonly verifyDir: string;
   readonly classificationFile: string;
   readonly reportFile: string;
+  /** The triage answers (raw model text included), the decisions and the agreement of the cycle. */
+  readonly diagnosisFile: string;
 }
 
 export function cyclePaths(config: NightConfig, nightId: string, cycleId: string): CyclePaths {
@@ -80,6 +85,7 @@ export function cyclePaths(config: NightConfig, nightId: string, cycleId: string
     verifyDir: path.join(cycleDir, 'verify'),
     classificationFile: path.join(cycleDir, 'classification.json'),
     reportFile: path.join(cycleDir, 'report.md'),
+    diagnosisFile: path.join(cycleDir, 'diagnosis.json'),
   };
 }
 
@@ -98,9 +104,17 @@ export function branchSlug(file: string, category: string): string {
     .replace(/^(?:tests?|spec|__tests__)\//, '')
     .replace(/(?:\.(?:test|spec))?\.[cm]?[jt]sx?$/, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return `${base || 'test'}-${category}`;
+    .replace(/[^a-z0-9]+/g, '-');
+  return `${trimDashes(base) || 'test'}-${category}`;
+}
+
+/** Drops leading and trailing dashes in one pass (a `-+$` regex is quadratic on long dash runs). */
+export function trimDashes(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === '-') start += 1;
+  while (end > start && text[end - 1] === '-') end -= 1;
+  return text.slice(start, end);
 }
 
 export function fixBranch(nightId: string, file: string, category: string): string {

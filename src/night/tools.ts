@@ -11,12 +11,24 @@ import {
   toolResult,
 } from '../sandbox.js';
 import { classify, mergeHistory, suspectCategory, type History, type TestStats } from './classify.js';
-import { itemForTest, parseDiagnosis } from './diagnosis.js';
+import {
+  agreementOf,
+  decideCategory,
+  itemForTest,
+  parseDiagnosis,
+  parseTriageAnswers,
+  PLAN_SOURCES,
+  triageAnswersOf,
+  type CategoryDecision,
+  type DiagnosisItem,
+  type TriageAgreement,
+  type TriageAnswer,
+} from './diagnosis.js';
 import { applyFixStrategy, FIX_CATEGORIES, type FixCategory, type StrategyContext } from './fix-strategies.js';
 import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
 import { fixKeyFor, Ledger, type FixState, type LedgerEntry } from './ledger.js';
 import { branchSlug, checkId, cyclePaths, fixBranch, ID_PATTERN, nightPaths, resolveNightConfig, type NightConfig, type NightToolOptions } from './paths.js';
-import { renderReport, summarize, type CycleInfraError, type ReportInput } from './report.js';
+import { renderReport, summarize, withMorningBrief, type CycleAgreement, type CycleInfraError, type ReportInput } from './report.js';
 import { collectRuns, discoverTestFiles, runTestFiles, type InfraError } from './suite.js';
 import { MAIN_BRANCH, baselineFileSha, branchExists, ensureCleanMain, git, prepareWorkspace, readCloneFile, readWorkspace } from './workspace.js';
 
@@ -25,8 +37,10 @@ export type { NightToolOptions } from './paths.js';
 export const DEFAULT_RERUNS = 20;
 export const MAX_RERUNS = 200;
 const EXCERPT_ERROR_CHARS = 400;
-const EXCERPT_SOURCE_LINES = 60;
-const EXCERPT_SOURCE_CHARS = 3_000;
+// Short excerpts: the triage agent gets one test per call, and a small local model needs a small prompt.
+const EXCERPT_SOURCE_LINES = 40;
+const EXCERPT_SOURCE_CHARS = 1_500;
+const RAW_ANSWER_CHARS = 2_000;
 const FINAL_STATES: readonly FixState[] = ['verified', 'reverted', 'skipped'];
 const TOOL_TIMEOUT_MS = 30 * 60_000;
 
@@ -235,25 +249,50 @@ async function classifyResults(config: NightConfig, input: JsonObject): Promise<
 
 /* ---------- plan_fixes ---------- */
 
+interface DiagnosisInput {
+  items: DiagnosisItem[];
+  /** The per-test answers as the model gave them (empty for a free-text diagnosis). */
+  answers: TriageAnswer[];
+}
+
+/** `diagnosis` is the per-test `{test, answer}` list of the diagnose step, or one free text (parsed leniently). */
+function diagnosisInput(input: JsonObject): DiagnosisInput {
+  const value = input.diagnosis;
+  if (typeof value === 'string') return { items: parseDiagnosis(value), answers: [] };
+  if (!Array.isArray(value)) throw new SandboxError('"diagnosis" must be a string or a list of {test, answer}.');
+  const answers = triageAnswersOf(value);
+  return { items: parseTriageAnswers(answers), answers };
+}
+
+function answerFor(answers: readonly TriageAnswer[], test: TestStats): string | undefined {
+  return answers.find((answer) => answer.test === test.id)?.answer;
+}
+
 async function planFixes(config: NightConfig, input: JsonObject): Promise<JsonObject> {
   const nightId = idInput(input, 'nightId');
   const cycleId = idInput(input, 'cycleId');
-  const diagnosis = requireString(input, 'diagnosis', true);
+  const { items, answers } = diagnosisInput(input);
   const { workDir } = readWorkspace(config, nightId);
   await ensureCleanMain(config, workDir);
-  const items = parseDiagnosis(diagnosis);
   const ledger = ledgerFor(config, nightId);
   const plans: JsonValue[] = [];
   const planned = new Set<string>();
+  const decisions: CategoryDecision[] = [];
+  const diagnosed: JsonValue[] = [];
   let dropped = 0;
   for (const test of readClassification(config, nightId, cycleId).tests) {
     if (test.kind === 'stable' || test.file === '' || planned.has(test.file)) continue;
     planned.add(test.file);
     const item = itemForTest(items, test);
-    const source = item ? 'model' : 'heuristic';
-    let category: FixCategory = item?.category ?? suspectCategory(test.sampleError ?? '', await sourceWithImports(workDir, test.file), { kind: test.kind });
-    // A test that fails every run points at the code, not the test: never auto-fix it.
-    if (test.kind === 'broken') category = 'real-bug';
+    // The rules: a test that fails every run points at the code, not the test (never auto-fixed); else the heuristics.
+    const heuristic: FixCategory =
+      test.kind === 'broken' ? 'real-bug' : suspectCategory(test.sampleError ?? '', await sourceWithImports(workDir, test.file), { kind: test.kind });
+    let decision = decideCategory(item?.category, heuristic);
+    if (test.kind === 'broken' && decision.category !== 'real-bug') decision = { ...decision, category: 'real-bug' };
+    decisions.push(decision);
+    const { category, source } = decision;
+    const answer = answerFor(answers, test);
+    diagnosed.push({ test: test.id, file: test.file, ...decision, ...(answer === undefined ? {} : { answer: clip(answer, RAW_ANSWER_CHARS) }) } as JsonObject);
     const fixKey = fixKeyFor(test.file, category, await baselineFileSha(workDir, test.file));
     const latest = ledger.get(fixKey);
     if (latest && FINAL_STATES.includes(latest.state)) {
@@ -265,12 +304,25 @@ async function planFixes(config: NightConfig, input: JsonObject): Promise<JsonOb
       file: test.file,
       category,
       source,
+      ...(decision.modelCategory ? { modelCategory: decision.modelCategory } : {}),
+      heuristicCategory: decision.heuristicCategory,
       cycleId,
       ...(item?.evidence ? { evidence: clip(item.evidence, EXCERPT_ERROR_CHARS) } : {}),
     });
     plans.push({ test: test.id, file: test.file, category, fixKey, source });
   }
-  return { plans, dropped, modelItems: items.length };
+  const agreement = agreementOf(decisions);
+  atomicWriteJson(cyclePaths(config, nightId, cycleId).diagnosisFile, { cycleId, agreement, tests: diagnosed });
+  return { plans, dropped, modelItems: items.length, agreement: { ...agreement } };
+}
+
+function readAgreement(config: NightConfig, nightId: string, cycleId: string): CycleAgreement[] {
+  const saved = readJsonOr<{ agreement?: TriageAgreement } | undefined>(cyclePaths(config, nightId, cycleId).diagnosisFile, undefined);
+  return saved?.agreement ? [{ cycleId, ...saved.agreement }] : [];
+}
+
+function readTextOr(file: string, fallback: string): string {
+  return existsSync(file) ? readFileSync(file, 'utf8') : fallback;
 }
 
 /* ---------- apply_fix ---------- */
@@ -432,6 +484,7 @@ async function writeReport(config: NightConfig, input: JsonObject): Promise<Json
     tests: classification.tests,
     ledger,
     infraErrors: classification.infraErrors.map((error) => ({ ...error, cycleId })),
+    agreement: readAgreement(config, nightId, cycleId),
   };
   const nightInput: ReportInput = {
     title: `Morning report: night ${nightId}`,
@@ -439,9 +492,11 @@ async function writeReport(config: NightConfig, input: JsonObject): Promise<Json
     tests: Object.values(history.tests).sort((a, b) => a.id.localeCompare(b.id)),
     ledger,
     infraErrors: nightInfraErrors(night.cyclesDir),
+    agreement: history.cycles.flatMap((id) => readAgreement(config, nightId, id)),
   };
   atomicWriteFile(cycle.reportFile, renderReport(cycleInput));
-  atomicWriteFile(night.morningReport, renderReport(nightInput));
+  // The last brief stays on top until the reporter-agent writes the next one (see runner.ts).
+  atomicWriteFile(night.morningReport, withMorningBrief(renderReport(nightInput), readTextOr(night.briefFile, '')));
   return { reportPath: night.morningReport, cycleReportPath: cycle.reportFile, summary: summarize(nightInput) };
 }
 
@@ -492,8 +547,21 @@ export function createNightTools(options: NightToolOptions = {}): ToolDefinition
     nightTool(options, {
       name: 'plan_fixes',
       title: 'Plan Fixes',
-      description: 'Turn the diagnosis text (JSON [{test, category, evidence, fix}], parsed leniently, heuristics as fallback) into fix plans with stable fix keys.',
-      inputSchema: schema({ ...cycle, diagnosis: { type: 'string', maxLength: 200_000 } }, ['nightId', 'cycleId', 'diagnosis']),
+      description:
+        'Turn the diagnosis (the per-test [{test, answer}] list of the triage agent, or free text with [{test, category, evidence, fix}]) into fix plans with stable fix keys. ' +
+        'The model category is used when it agrees with the rules (or the rules say unknown); otherwise the rules win and both are recorded.',
+      inputSchema: schema(
+        {
+          ...cycle,
+          diagnosis: {
+            anyOf: [
+              { type: 'string', maxLength: 200_000 },
+              { type: 'array', maxItems: 500, items: { type: 'object', properties: { test: { type: 'string' }, answer: { type: 'string', maxLength: 20_000 } } } },
+            ],
+          },
+        },
+        ['nightId', 'cycleId', 'diagnosis'],
+      ),
       risk: 'low',
       reason: RUN_REASON,
       run: planFixes,
@@ -513,7 +581,7 @@ export function createNightTools(options: NightToolOptions = {}): ToolDefinition
                 file: { type: 'string' },
                 category: { type: 'string', enum: [...FIX_CATEGORIES] },
                 fixKey: { type: 'string' },
-                source: { type: 'string', enum: ['model', 'heuristic'] },
+                source: { type: 'string', enum: [...PLAN_SOURCES] },
               },
               ['test', 'file', 'category', 'fixKey'],
             ),

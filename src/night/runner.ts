@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   AgentWorkflowRunner,
@@ -7,8 +7,9 @@ import {
   OmegaRuntime,
   ProviderRegistry,
   ToolRegistry,
+  OLLAMA_DEFAULT_BASE_URL,
   agentWorkflowStreamEventToJson,
-  createProviderFromModel,
+  createOllamaChatProvider,
   type AgentWorkflow,
   type AgentWorkflowCheckpoint,
   type AgentWorkflowRunInput,
@@ -17,11 +18,14 @@ import {
   type JsonObject,
   type JsonValue,
   type ModelProvider,
+  type ModelStreamStallOptions,
+  type OllamaChatProviderOptions,
   type ToolDefinition,
   type ToolExecutionContext,
 } from '@future-agi/omega-core';
-import { atomicWriteJson, readJsonOr } from './fsx.js';
+import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
 import { cyclePaths, ID_PATTERN, nightPaths, resolveNightConfig } from './paths.js';
+import { withMorningBrief } from './report.js';
 import { CREW_MODEL, cycleWorkflow, type CycleInput } from './workflow.js';
 
 /* ---------- ids, paths and log lines ---------- */
@@ -42,6 +46,7 @@ export interface NightFiles {
   readonly runDir: string;
   readonly cyclesDir: string;
   readonly morningReport: string;
+  readonly briefFile: string;
   readonly shiftLog: string;
   readonly shiftFile: string;
   readonly pidFile: string;
@@ -50,11 +55,12 @@ export interface NightFiles {
 }
 
 export function nightFiles(runsDir: string, nightId: string): NightFiles {
-  const { runDir, cyclesDir, morningReport } = nightPaths(resolveNightConfig({ runsDir }), nightId);
+  const { runDir, cyclesDir, morningReport, briefFile } = nightPaths(resolveNightConfig({ runsDir }), nightId);
   return {
     runDir,
     cyclesDir,
     morningReport,
+    briefFile,
     shiftLog: path.join(runDir, 'shift.log.jsonl'),
     shiftFile: path.join(runDir, 'shift.json'),
     pidFile: path.join(runDir, 'shift.pid'),
@@ -81,6 +87,50 @@ export function appendJsonl(file: string, value: JsonValue): void {
 /** One line of our own (not an Omega event) in the shift log, stamped with the injected clock. */
 export function logLine(file: string, now: () => Date, entry: JsonObject): void {
   appendJsonl(file, { ...entry, timestamp: now().toISOString() });
+}
+
+/* ---------- the crew's model ---------- */
+
+/**
+ * Ollama settings for the crew on a CPU-only PC. The defaults cut the diagnose stream: a model that is still loading
+ * or reading a long prompt sends no byte within the 60 s first-byte limit, and Ollama's default context window
+ * silently drops the start of a long prompt (the instructions). Each triage call is now one short test, and:
+ */
+export const CREW_OLLAMA = {
+  /** Room for the instructions plus one excerpt and the answer. */
+  numCtx: 4096,
+  /** Loading the model from disk and reading the prompt on a CPU can take minutes before the first byte. */
+  firstByteTimeoutMs: 240_000,
+  /** Keep the model loaded between the per-test calls of a cycle. */
+  keepAlive: '30m',
+} as const;
+
+/** `OLLAMA_HOST` as a base URL (`127.0.0.1:11434` -> `http://127.0.0.1:11434`), else Ollama's default. */
+export function ollamaBaseUrl(host: string | undefined): string {
+  const value = host?.trim() ?? '';
+  if (value === '') return OLLAMA_DEFAULT_BASE_URL;
+  const url = value.includes('://') ? value : `http://${value}`;
+  return url.endsWith('/') ? url.slice(0, -1) : url;
+}
+
+/** The crew's provider: {@link CREW_MODEL} on Ollama, with JSON output held to the agent's schema. */
+export function createCrewProvider(env: NodeJS.ProcessEnv = process.env): ModelProvider {
+  const options: OllamaChatProviderOptions & ModelStreamStallOptions = {
+    id: CREW_MODEL,
+    model: CREW_MODEL.slice('ollama:'.length),
+    baseUrl: ollamaBaseUrl(env.OLLAMA_HOST),
+    nativeStructuredOutput: true,
+    ...CREW_OLLAMA,
+  };
+  return createOllamaChatProvider(options);
+}
+
+/** Puts the reporter-agent's brief (or its fallback, the plain summary) at the top of the morning report. */
+export function publishMorningBrief(files: Pick<NightFiles, 'morningReport' | 'briefFile'>, brief: string): void {
+  if (brief.trim() === '') return;
+  atomicWriteFile(files.briefFile, `${brief.trim()}\n`);
+  const report = existsSync(files.morningReport) ? readFileSync(files.morningReport, 'utf8') : '';
+  atomicWriteFile(files.morningReport, withMorningBrief(report, brief));
 }
 
 /* ---------- the runner ---------- */
@@ -126,7 +176,7 @@ export function createRunner(options: RunnerOptions): NightRunner {
   const files = nightFiles(options.runsDir, options.nightId);
   const now = options.now ?? (() => new Date());
   const providers = new ProviderRegistry();
-  for (const provider of options.providers ?? [createProviderFromModel(CREW_MODEL)]) providers.register(provider);
+  for (const provider of options.providers ?? [createCrewProvider()]) providers.register(provider);
   const tools = new ToolRegistry({ validateInput: true });
   for (const definition of options.tools) tools.register(definition);
   const runtime = new OmegaRuntime({ providers, tools, trace: new FileTraceSink(files.traceFile) });
@@ -225,6 +275,8 @@ export async function runOrResumeCycle(night: NightRunner, request: CycleRequest
     streamEvents: night.events(),
     metadata: { nightId: night.nightId, cycleId, ...(saved ? { resumedFromRunId: saved.workflowRunId } : {}) },
   });
+  // The workflow's output is the brief node's content: the reporter-agent's brief, or the plain summary it fell back to.
+  if (run.status === 'succeeded' && typeof run.output === 'string') publishMorningBrief(night.files, run.output);
   return { cycleId, status: run.status, runId: run.id, resumed: saved !== undefined, alreadyFinished: false };
 }
 

@@ -2,6 +2,7 @@ import {
   agentStep,
   defineWorkflow,
   inputStep,
+  mapStep,
   outputStep,
   toolStep,
   type AgentSpec,
@@ -55,13 +56,17 @@ export const STEP_TIMEOUT_MS = {
   prepare: 2 * MINUTE_MS,
   rerun: 15 * MINUTE_MS,
   classify: 2 * MINUTE_MS,
-  diagnose: 5 * MINUTE_MS,
+  // No `diagnose` budget: a map step has no `onError`, so a step timeout would fail the cycle. Each per-test call has
+  // its own budget ({@link TRIAGE_CALL_TIMEOUT_MS}) and fallback instead.
   plan_fixes: 2 * MINUTE_MS,
   apply_fixes: 5 * MINUTE_MS,
   verify: 15 * MINUTE_MS,
   report: 2 * MINUTE_MS,
   brief: 5 * MINUTE_MS,
 } as const;
+
+/** One per-test triage call. */
+export const TRIAGE_CALL_TIMEOUT_MS = 4 * MINUTE_MS;
 
 /** Only the steps whose tools resume on their own are retried. */
 export const STEP_RETRY = { maxAttempts: 2, backoffMs: 2000 } as const;
@@ -95,7 +100,7 @@ const WORKERS = {
   prepare: { tool: 'prepare_workspace', member: CREW.workspaceKeeper, args: { nightId: NIGHT }, retry: true },
   rerun: { tool: 'run_suite', member: CREW.rerunner, args: { ...CYCLE_ARGS, reruns: RERUNS }, retry: true },
   classify: { tool: 'classify_results', member: CREW.classifier, args: CYCLE_ARGS },
-  plan_fixes: { tool: 'plan_fixes', member: CREW.fixPlanner, args: { ...CYCLE_ARGS, diagnosis: '{{nodes.diagnose.content}}' } },
+  plan_fixes: { tool: 'plan_fixes', member: CREW.fixPlanner, args: { ...CYCLE_ARGS, diagnosis: '{{nodes.diagnose}}' } },
   apply_fixes: { tool: 'apply_fix', member: CREW.fixer, args: { nightId: NIGHT, plans: '{{nodes.plan_fixes.content.plans}}' } },
   verify: {
     tool: 'verify_fix',
@@ -122,16 +127,68 @@ export function summaryFromBriefInput(input: unknown): string {
   return text.startsWith(BRIEF_INPUT_PREFIX) ? text.slice(BRIEF_INPUT_PREFIX.length) : text;
 }
 
-function crewAgent(member: CrewMember, name: string, instructions: string): AgentSpec {
-  return { id: member.id, name, description: member.role, instructions, model: CREW_MODEL, tools: [] };
+/** Low temperature: the crew's answers feed deterministic steps. */
+export const CREW_TEMPERATURE = 0;
+
+function crewAgent(member: CrewMember, name: string, instructions: string, extra: Partial<AgentSpec> = {}): AgentSpec {
+  return { id: member.id, name, description: member.role, instructions, model: CREW_MODEL, tools: [], temperature: CREW_TEMPERATURE, ...extra };
 }
 
+/** The categories the triage agent may answer with (`unknown` is the rules' own "no opinion"). */
+export const TRIAGE_CATEGORIES = ['random', 'timing', 'shared-state', 'real-bug'] as const;
+
+/** One JSON object per test; Ollama gets it as `format`, so the model is held to it. */
+export const TRIAGE_OUTPUT_SCHEMA: JsonObject = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['category', 'evidence'],
+  properties: {
+    category: { type: 'string', enum: [...TRIAGE_CATEGORIES] },
+    evidence: { type: 'string', maxLength: 200 },
+  },
+};
+
 const TRIAGE_INSTRUCTIONS = [
-  'You diagnose failing tests. You get JSON excerpts of tests that failed in some or all reruns: id, file, kind, failRate, error and source.',
-  'For each excerpt name the cause as one category: random, timing, shared-state or real-bug (a test that fails every run is a real-bug).',
-  'Answer with JSON only: an array of {"test": <id>, "category": <category>, "evidence": <short quote from the error or source>, "fix": <one sentence>}.',
-  'Answer [] when there are no excerpts.',
+  'You name why ONE failing test fails.',
+  'Categories: random (random values), timing (timeouts, sleeps, races), shared-state (state shared between tests), real-bug (the code is wrong; a test that fails every run is a real-bug).',
+  'Answer with ONE JSON object only, no other text: {"category": "<category>", "evidence": "<short quote from the error or source>"}',
+  'Example: {"category": "timing", "evidence": "Promise.race([job, sleep(5)])"}',
 ].join('\n');
+
+/** The per-test prompt: one excerpt from classify_results. */
+export const TRIAGE_INPUT = ['Test: {{input.id}}', 'Failed in {{input.failRate}} of the reruns (1 = every run).', 'Error:', '{{input.error}}', 'Source:', '{{input.source}}'].join('\n');
+
+/**
+ * The triage agent asked about one test. `metadata.omega.framework.output` is where omega-core's `agent({ output })`
+ * records an output schema; the runtime sends it as the request's `responseFormat`, which the Ollama provider
+ * (built with `nativeStructuredOutput`) passes on as `format`.
+ */
+function triageAgent(): AgentSpec {
+  return crewAgent(CREW.triage, 'Triage agent', TRIAGE_INSTRUCTIONS, {
+    metadata: { omega: { framework: { output: { schema: TRIAGE_OUTPUT_SCHEMA, description: 'The cause of one failing test.' } } } },
+  });
+}
+
+/** The per-test workflow the diagnose map step runs: excerpt in, `{test, answer}` out ('' when the model failed). */
+export function triageOneWorkflow(): OmegaWorkflow {
+  return defineWorkflow({
+    id: 'triage-one',
+    name: 'Triage one test',
+    description: 'The triage agent names the cause of one failing test.',
+    version: '1',
+    steps: [
+      inputStep('input', { description: 'One excerpt: {id, file, kind, failRate, error, source}.' }),
+      agentStep('ask', triageAgent(), {
+        inline: true,
+        description: said(CREW.triage),
+        input: TRIAGE_INPUT,
+        config: { timeoutMs: TRIAGE_CALL_TIMEOUT_MS },
+        onError: modelFallback(() => ''),
+      }),
+      outputStep('answer', { description: 'The test and the raw model answer.', input: { test: '{{input.id}}', answer: '{{nodes.ask.content}}' } }),
+    ],
+  });
+}
 
 const REPORTER_INSTRUCTIONS = [
   'You write the morning brief for the team that owns this test suite.',
@@ -165,12 +222,12 @@ export function cycleWorkflow(): OmegaWorkflow {
       workerStep('prepare'),
       workerStep('rerun'),
       workerStep('classify'),
-      agentStep('diagnose', crewAgent(CREW.triage, 'Triage agent', TRIAGE_INSTRUCTIONS), {
-        inline: true,
+      // One short model call per failing test (a small local model loses the thread on one long prompt).
+      mapStep('diagnose', triageOneWorkflow(), {
         description: said(CREW.triage),
-        input: 'Failure excerpts (JSON):\n{{nodes.classify.content.excerpts}}',
-        config: toolTimeout('diagnose'),
-        onError: modelFallback(() => ''),
+        inputFrom: 'nodes.classify.content.excerpts',
+        maxConcurrency: 1,
+        persistence: 'stateless',
       }),
       workerStep('plan_fixes'),
       workerStep('apply_fixes'),

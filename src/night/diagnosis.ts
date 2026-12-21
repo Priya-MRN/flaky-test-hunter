@@ -76,20 +76,95 @@ function optionalText(value: unknown): string | undefined {
 
 /** Parses the diagnose agent's raw answer. Items without a test name or a known category are dropped. */
 export function parseDiagnosis(text: string): DiagnosisItem[] {
-  const items: DiagnosisItem[] = [];
-  for (const raw of itemsOf(extractJson(text))) {
-    if (!isRecord(raw)) continue;
-    const test = optionalText(raw.test) ?? optionalText(raw.id) ?? optionalText(raw.file);
-    const category = normalizeCategory(raw.category);
-    if (!test || !category) continue;
-    const item: DiagnosisItem = { test, category };
-    const evidence = optionalText(raw.evidence);
-    const fix = optionalText(raw.fix);
-    if (evidence) item.evidence = evidence;
-    if (fix) item.fix = fix;
-    items.push(item);
-  }
-  return items;
+  return itemsOf(extractJson(text)).flatMap((raw) => itemOf(raw) ?? []);
+}
+
+/** One item, with the test named by the item itself or by `test` (a per-test answer); undefined when unusable. */
+function itemOf(raw: unknown, test?: string): DiagnosisItem | undefined {
+  if (!isRecord(raw)) return undefined;
+  const name = test ?? optionalText(raw.test) ?? optionalText(raw.id) ?? optionalText(raw.file);
+  const category = normalizeCategory(raw.category);
+  if (!name || !category) return undefined;
+  const item: DiagnosisItem = { test: name, category };
+  const evidence = optionalText(raw.evidence);
+  const fix = optionalText(raw.fix);
+  if (evidence) item.evidence = evidence;
+  if (fix) item.fix = fix;
+  return item;
+}
+
+/** One answer of the per-test triage call: the test it was asked about and the model's raw text ('' when the call failed). */
+export interface TriageAnswer {
+  test: string;
+  answer: string;
+}
+
+/** The `{test, answer}` list the diagnose map step produces; anything else gives an empty list. */
+export function triageAnswersOf(value: unknown): TriageAnswer[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    if (!isRecord(raw)) return [];
+    const test = optionalText(raw.test);
+    return test ? [{ test, answer: typeof raw.answer === 'string' ? raw.answer : '' }] : [];
+  });
+}
+
+/** Items from per-test answers: each answer is one JSON object `{category, evidence}` about its own test. */
+export function parseTriageAnswers(answers: readonly TriageAnswer[]): DiagnosisItem[] {
+  return answers.flatMap(({ test, answer }) => {
+    const value = extractJson(answer);
+    return itemOf(Array.isArray(value) ? value[0] : value, test) ?? [];
+  });
+}
+
+/** Where a plan's category came from. */
+export const PLAN_SOURCES = ['model', 'heuristic', 'model+heuristic-disagree'] as const;
+export type PlanSource = (typeof PLAN_SOURCES)[number];
+
+export interface CategoryDecision {
+  category: FixCategory;
+  source: PlanSource;
+  /** The triage agent's category, when it gave a usable one. */
+  modelCategory?: FixCategory;
+  /** What the rules (heuristics) say. */
+  heuristicCategory: FixCategory;
+  /** True when the model's category equals the rules' category. */
+  agreed: boolean;
+}
+
+/**
+ * Agreement, not blind trust: the model's category is used when it matches the rules or the rules have no opinion
+ * (`unknown`); when they disagree the rules win and both are kept.
+ */
+export function decideCategory(modelCategory: FixCategory | undefined, heuristicCategory: FixCategory): CategoryDecision {
+  if (modelCategory === undefined) return { category: heuristicCategory, source: 'heuristic', heuristicCategory, agreed: false };
+  const agreed = modelCategory === heuristicCategory;
+  if (agreed || heuristicCategory === 'unknown') return { category: modelCategory, source: 'model', modelCategory, heuristicCategory, agreed };
+  return { category: heuristicCategory, source: 'model+heuristic-disagree', modelCategory, heuristicCategory, agreed };
+}
+
+/** How often the triage agent agreed with the rules in one cycle. */
+export interface TriageAgreement {
+  /** Tests whose model category equals the rules' category. */
+  agreed: number;
+  /** Tests diagnosed (one per test file that needed a look). */
+  total: number;
+  /** Tests the model gave no usable category for. */
+  unanswered: number;
+}
+
+export function agreementOf(decisions: readonly CategoryDecision[]): TriageAgreement {
+  return {
+    agreed: decisions.filter((decision) => decision.agreed).length,
+    total: decisions.length,
+    unanswered: decisions.filter((decision) => decision.modelCategory === undefined).length,
+  };
+}
+
+/** "triage-agent agreed with the rules on N of M tests", for the reports. */
+export function agreementSentence(agreement: TriageAgreement): string {
+  const unanswered = agreement.unanswered > 0 ? ` (${agreement.unanswered} without a usable answer)` : '';
+  return `triage-agent agreed with the rules on ${agreement.agreed} of ${agreement.total} tests${unanswered}`;
 }
 
 /** Finds the model's item for a test: exact id, then exact name, then any item naming the test's file. */
