@@ -6,7 +6,7 @@ Last updated: 2026-12-21. Read this first when picking the project up in a new s
 
 A personal project (not JKZ/PSC work, so no Jira ticket), entered in the WeMakeDevs Night Shift hackathon. It is an Omega overnight crew: it reruns a test suite, finds flaky tests, diagnoses them, fixes them on `nightshift/*` branches of a disposable clone, verifies the fix and writes a morning report.
 
-- Folder: `D:\LaravelProjectsWithDocker\income_stream\flaky-test-hunter`
+- Folder: this repository
 - GitHub: https://github.com/Priya-MRN/flaky-test-hunter.git (set as `origin`)
 - Tools: Omega v1.5.0 (`omega`), Ollama v0.40.22. Tirion wrote the code; Claude Code governed (briefs, reviews, merges).
 
@@ -33,18 +33,11 @@ A personal project (not JKZ/PSC work, so no Jira ticket), entered in the WeMakeD
   `omega run --spec omega.agent.json --backend ollama --model llama3.2:3b --input "..."`
 - **`omega eval` has no Ollama provider.** Use `npm run eval:agent` instead.
 - **The 3B model is weak with tools.** In tests it printed tool calls as plain text instead of making them, and made up repo details. That is why the crew agents get no tools and the rules cross-check the triage agent.
-- **Set `FTH_WORK_ROOT`.** Without it the clones go to the fixed default in `src/night/exec.ts` (`D:/LaravelProjectsWithDocker/income_stream/nightshift-work`), which only exists on this PC.
+- **Work root.** The disposable clones go to `.nightshift-work/` in the repo (git-ignored). Set `FTH_WORK_ROOT` to keep them elsewhere.
 - **PowerShell drops the `--`** of `npm run shift -- --night x`. `src/night/cli.ts` handles it, so the flags still work.
 - **PC limits:** 15.9 GB RAM, Intel HD 4600 graphics, so only small local models are practical.
-- **Claude subscription route not finished.** `omega login claude --oauth` failed because Omega can't use the `claude.cmd` npm shim. The fix is to pass the real binary:
-  `omega login claude --oauth --claude-bin "$env:APPDATA\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe"`
-  Not run. It is unconfirmed whether this can power the agent or only `omega chat`. It would also bill whichever Claude account is signed in.
 - **Studio is not a sandbox.** It runs the project's code with your own files, network and environment. On Windows the local sandbox can't block network access (`omega doctor` warning).
 - **Secrets:** `.omega/studio.key` and `.env` are git-ignored. Check `.env.example` and `.omega/` for secrets before the first commit.
-
-## Unrelated files in this folder
-
-None now. On 2026-12-20 the stock-list files (`handwritten-stock-list.txt`, `diary-stock-list.xlsx`, `ssm-stock-list.xlsx`, `missing-orders-check.xlsx`) were moved to `D:\LaravelProjectsWithDocker\income_stream\puvi`, outside this project.
 
 ## Next steps (open items for the submission)
 

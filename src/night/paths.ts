@@ -3,7 +3,7 @@ import { PROJECT_ROOT, SandboxError } from '../sandbox.js';
 import { defaultRunsDir, defaultWorkRoot } from './exec.js';
 
 export interface NightToolOptions {
-  /** Root of the disposable clones. Default: env `FTH_WORK_ROOT`, else the nightshift-work folder. */
+  /** Root of the disposable clones. Default: env `FTH_WORK_ROOT`, else `<project>/.nightshift-work`. */
   readonly workRoot?: string;
   /** Root of the run records. Default: env `FTH_RUNS_DIR`, else `<project>/runs`. */
   readonly runsDir?: string;

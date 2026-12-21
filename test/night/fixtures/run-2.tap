@@ -4,7 +4,7 @@ not ok 1 - bulkDiscount applies at exactly the bulk threshold
   ---
   duration_ms: 1.7914
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\broken-always.test.js:5:1'
+  location: 'C:\\repo\\sample-target\\test\\broken-always.test.js:5:1'
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
@@ -17,7 +17,7 @@ not ok 1 - bulkDiscount applies at exactly the bulk threshold
   actual: 0
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/broken-always.test.js:6:10)
+    TestContext.<anonymous> (file:///C:/repo/sample-target/test/broken-always.test.js:6:10)
     Test.runInAsyncScope (node:async_hooks:226:14)
     Test.run (node:internal/test_runner/test:1201:25)
     Test.start (node:internal/test_runner/test:1096:17)
@@ -28,7 +28,7 @@ not ok 2 - a small order stays under the small-order limit
   ---
   duration_ms: 0.4846
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-random.test.js:8:1'
+  location: 'C:\\repo\\sample-target\\test\\flaky-random.test.js:8:1'
   failureType: 'testCodeFailure'
   error: 'expected total <= 70, got 100 (quantity 10)'
   code: 'ERR_ASSERTION'
@@ -37,7 +37,7 @@ not ok 2 - a small order stays under the small-order limit
   actual: false
   operator: '=='
   stack: |-
-    TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/flaky-random.test.js:12:10)
+    TestContext.<anonymous> (file:///C:/repo/sample-target/test/flaky-random.test.js:12:10)
     Test.runInAsyncScope (node:async_hooks:226:14)
     Test.run (node:internal/test_runner/test:1201:25)
     Test.processPendingSubtests (node:internal/test_runner/test:831:18)
@@ -69,7 +69,7 @@ not ok 4 - slug job finishes before the timeout
   ---
   duration_ms: 5.9324
   type: 'test'
-  location: 'C:\\Users\\PRIYA\\Tirion\\Worktrees\\flaky-test-hunter\\lane-core\\sample-target\\test\\flaky-timing.test.js:14:1'
+  location: 'C:\\repo\\sample-target\\test\\flaky-timing.test.js:14:1'
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
@@ -84,7 +84,7 @@ not ok 4 - slug job finishes before the timeout
   actual: 'timeout'
   operator: 'strictEqual'
   stack: |-
-    TestContext.<anonymous> (file:///C:/Users/PRIYA/Tirion/Worktrees/flaky-test-hunter/lane-core/sample-target/test/flaky-timing.test.js:18:10)
+    TestContext.<anonymous> (file:///C:/repo/sample-target/test/flaky-timing.test.js:18:10)
     async Test.run (node:internal/test_runner/test:1208:7)
     async Test.processPendingSubtests (node:internal/test_runner/test:831:7)
   ...

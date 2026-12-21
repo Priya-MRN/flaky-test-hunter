@@ -70,7 +70,6 @@ Install and run one cycle:
 
 ```powershell
 npm ci
-$env:FTH_WORK_ROOT = "$PWD\..\nightshift-work"   # where the disposable clones go
 npm run cycle -- --night demo --reruns 5
 ```
 
@@ -83,7 +82,8 @@ Get-Content runs\demo\morning-report.md
 Per-cycle details (classification, diagnosis, report, TAP files) are in `runs\demo\cycles\c1\`. Running the same
 command again starts the next cycle (`c2`), or resumes `c1` if it did not finish.
 
-Set `FTH_WORK_ROOT` in every new terminal: without it, the clones go to a fixed default path from the author's machine.
+The disposable clones go to `.nightshift-work\` inside the project folder (git-ignored). Set `FTH_WORK_ROOT` to keep
+clones elsewhere.
 `FTH_RUNS_DIR` moves `runs/` too. If Ollama is not at `127.0.0.1:11434`, set `OLLAMA_HOST`.
 
 ## Overnight shift
@@ -128,7 +128,7 @@ It starts a shift on a fresh night `plug-<date-time>`, kills its whole process t
 `apply_fixes`, restarts it, checks the resume and writes `runs\<night>\plug-test-result.md`. It respects `FTH_RUNS_DIR`
 and `FTH_WORK_ROOT`, and exits 1 on any FAIL.
 
-By hand, in PowerShell from the project folder (with `FTH_WORK_ROOT` set as in Quick start in both terminals):
+By hand, in PowerShell from the project folder (if you set `FTH_WORK_ROOT`, set it in both terminals):
 
 ```powershell
 # Terminal 1: start a shift
@@ -150,7 +150,8 @@ Select-String -Path runs\plug\shift.log.jsonl -Pattern '"kind":"resumed"'
 
 # After c1 ends: one "applied" entry per fixKey, and one Fix-Key commit per fixKey
 Get-Content runs\plug\ledger.jsonl
-git -C "$env:FTH_WORK_ROOT\plug\sample-target" log --all --reflog --grep "Fix-Key" --oneline
+# (use "$env:FTH_WORK_ROOT\plug\sample-target" instead if you set FTH_WORK_ROOT)
+git -C .nightshift-work\plug\sample-target log --all --reflog --grep "Fix-Key" --oneline
 ```
 
 ## Tests and evals
