@@ -25,7 +25,8 @@ import {
 } from '@future-agi/omega-core';
 import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
 import { cyclePaths, ID_PATTERN, nightPaths, resolveNightConfig } from './paths.js';
-import { withMorningBrief } from './report.js';
+import { emptyHistory, type History } from './classify.js';
+import { completeBrief, flakyFilesOf, withMorningBrief } from './report.js';
 import { CREW_MODEL, cycleWorkflow, type CycleInput } from './workflow.js';
 
 /* ---------- ids, paths and log lines ---------- */
@@ -47,6 +48,8 @@ export interface NightFiles {
   readonly cyclesDir: string;
   readonly morningReport: string;
   readonly briefFile: string;
+  /** The night's classification history: which tests are flaky. */
+  readonly historyFile: string;
   readonly shiftLog: string;
   readonly shiftFile: string;
   readonly pidFile: string;
@@ -55,12 +58,13 @@ export interface NightFiles {
 }
 
 export function nightFiles(runsDir: string, nightId: string): NightFiles {
-  const { runDir, cyclesDir, morningReport, briefFile } = nightPaths(resolveNightConfig({ runsDir }), nightId);
+  const { runDir, cyclesDir, morningReport, briefFile, historyFile } = nightPaths(resolveNightConfig({ runsDir }), nightId);
   return {
     runDir,
     cyclesDir,
     morningReport,
     briefFile,
+    historyFile,
     shiftLog: path.join(runDir, 'shift.log.jsonl'),
     shiftFile: path.join(runDir, 'shift.json'),
     pidFile: path.join(runDir, 'shift.pid'),
@@ -125,10 +129,15 @@ export function createCrewProvider(env: NodeJS.ProcessEnv = process.env): ModelP
   return createOllamaChatProvider(options);
 }
 
-/** Puts the reporter-agent's brief (or its fallback, the plain summary) at the top of the morning report. */
-export function publishMorningBrief(files: Pick<NightFiles, 'morningReport' | 'briefFile'>, brief: string): void {
-  if (brief.trim() === '') return;
-  atomicWriteFile(files.briefFile, `${brief.trim()}\n`);
+/**
+ * Puts the reporter-agent's brief (or its fallback, the plain summary) at the top of the morning report, with any
+ * flaky test of the night's history that it leaves out added by {@link completeBrief}.
+ */
+export function publishMorningBrief(files: Pick<NightFiles, 'morningReport' | 'briefFile' | 'historyFile'>, modelBrief: string): void {
+  if (modelBrief.trim() === '') return;
+  const history = readJsonOr<History>(files.historyFile, emptyHistory());
+  const brief = completeBrief(modelBrief.trim(), flakyFilesOf(Object.values(history.tests ?? {})));
+  atomicWriteFile(files.briefFile, `${brief}\n`);
   const report = existsSync(files.morningReport) ? readFileSync(files.morningReport, 'utf8') : '';
   atomicWriteFile(files.morningReport, withMorningBrief(report, brief));
 }

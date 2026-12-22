@@ -3,11 +3,21 @@ import assert from 'node:assert/strict';
 import { FileWorkflowRunStore } from '@future-agi/omega-core';
 import { atomicWriteJson } from '../../src/night/fsx.js';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { TestStats } from '../../src/night/classify.js';
 import { MORNING_BRIEF_HEADING } from '../../src/night/report.js';
-import { CREW_OLLAMA, createCrewProvider, cycleFiles, nextCycleId, ollamaBaseUrl, readSavedCheckpoint } from '../../src/night/runner.js';
+import {
+  CREW_OLLAMA,
+  createCrewProvider,
+  cycleFiles,
+  nextCycleId,
+  ollamaBaseUrl,
+  publishMorningBrief,
+  readSavedCheckpoint,
+} from '../../src/night/runner.js';
 import { CREW_MODEL, TRIAGE_CATEGORIES, TRIAGE_OUTPUT_SCHEMA } from '../../src/night/workflow.js';
 import { FLAKY_FIX_KEY, NIGHT, SCRIPTED_BRIEF, SCRIPTED_TRIAGE, fakeNight, isTriageRequest, promptOf, type FakeNight } from './fake-tools.js';
-import { IDS } from './helpers.js';
+import { IDS, tempDir } from './helpers.js';
 
 const UP_TO_PLAN = ['input', 'prepare', 'rerun', 'classify', 'diagnose', 'plan_fixes'];
 
@@ -127,6 +137,30 @@ test('the reporter-agent brief is written at the top of morning-report.md, once'
   assert.ok(report.startsWith(`${MORNING_BRIEF_HEADING}\n\n${SCRIPTED_BRIEF}\n\n---\n\n# Morning report: night fake-night, cycle c2.`), report);
   assert.equal(report.split(MORNING_BRIEF_HEADING).length, 2, 'one brief, not one per cycle');
   assert.equal(readFileSync(fake.night.files.briefFile, 'utf8'), `${SCRIPTED_BRIEF}\n`);
+});
+
+test('publishMorningBrief: a brief that misses a flaky test of the history gets it added, in both files', (t) => {
+  const dir = tempDir(t);
+  const files = { morningReport: join(dir, 'morning-report.md'), briefFile: join(dir, 'morning-brief.md'), historyFile: join(dir, 'history.json') };
+  const flaky = (file: string, fails: number): TestStats => ({ id: `${file} > t`, file, name: 't', runs: 50, fails, failRate: fails / 50, kind: 'flaky' });
+  const tests = [flaky('test/flaky-random.test.js', 16), flaky('test/flaky-shared-state.test.js', 19), flaky('test/flaky-timing.test.js', 19)];
+  atomicWriteJson(files.historyFile, { cycles: ['c1'], tests: Object.fromEntries(tests.map((test) => [test.id, test])) });
+  // The real reporter-agent brief of night-2026-12-21-1800, which leaves out the timing test.
+  const modelBrief = 'test/flaky-random.test.js is flaky at 32%. test/flaky-shared-state.test.js is flaky at 38%.';
+  publishMorningBrief(files, modelBrief);
+  const expected = `${modelBrief}\nAlso flaky (missed by the reporter-agent, added by the check): test/flaky-timing.test.js.`;
+  assert.equal(readFileSync(files.briefFile, 'utf8'), `${expected}\n`);
+  assert.ok(readFileSync(files.morningReport, 'utf8').startsWith(`${MORNING_BRIEF_HEADING}\n\n${expected}\n\n---\n\n`));
+});
+
+test('publishMorningBrief: a fallback summary that names every flaky file gets nothing added', (t) => {
+  const dir = tempDir(t);
+  const files = { morningReport: join(dir, 'morning-report.md'), briefFile: join(dir, 'morning-brief.md'), historyFile: join(dir, 'history.json') };
+  const test: TestStats = { id: 'test/flaky-timing.test.js > t', file: 'test/flaky-timing.test.js', name: 't', runs: 10, fails: 4, failRate: 0.4, kind: 'flaky' };
+  atomicWriteJson(files.historyFile, { cycles: ['c1'], tests: { [test.id]: test } });
+  const summary = 'Morning report: night n: 1 tests over 1 cycle(s). Flaky: test/flaky-timing.test.js 40%.';
+  publishMorningBrief(files, summary);
+  assert.equal(readFileSync(files.briefFile, 'utf8'), `${summary}\n`);
 });
 
 test('triage prompt shape: one short test per call, a JSON schema, temperature 0 and one example', async (t) => {

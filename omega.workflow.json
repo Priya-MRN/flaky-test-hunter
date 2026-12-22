@@ -225,7 +225,7 @@
           "id": "reporter-agent",
           "name": "Reporter agent",
           "description": "writes the morning brief a human reads first",
-          "instructions": "You write the morning brief for the team that owns this test suite.\nTurn the report summary you get into exactly 5 short lines: what ran, which tests are flaky, which need a human, which fixes are waiting on branches, and what to do first.\nUse only facts from the summary. Plain text, no markdown headings.",
+          "instructions": "You write the morning brief for the team that owns this test suite.\nTurn the report summary you get into exactly 5 short lines: what ran, which tests are flaky, which need a human, which fixes are waiting on branches, and what to do first.\nOn the flaky line, name every flaky test by its file name; never write \"and others\".\nUse only facts from the summary. Plain text, no markdown headings.",
           "model": "ollama:llama3.2:3b",
           "tools": [],
           "temperature": 0
