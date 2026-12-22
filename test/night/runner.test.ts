@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FileWorkflowRunStore } from '@future-agi/omega-core';
 import { atomicWriteJson } from '../../src/night/fsx.js';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestStats } from '../../src/night/classify.js';
-import { MORNING_BRIEF_HEADING } from '../../src/night/report.js';
+import { SECTIONS } from '../../src/night/report.js';
+
+const BRIEF_TITLE = SECTIONS.find((section) => section.id === 'brief')?.title ?? '';
 import {
   CREW_OLLAMA,
   createCrewProvider,
@@ -126,16 +128,22 @@ test('model down: the cycle succeeds and plan_fixes gets an empty diagnosis (heu
   const [record] = await storedRuns(fake);
   assert.match(String(record.run.output), /^Morning report: night fake-night, cycle c1\./, 'the brief falls back to the report summary');
   const report = readFileSync(fake.night.files.morningReport, 'utf8');
-  assert.ok(report.startsWith(`${MORNING_BRIEF_HEADING}\n\nMorning report: night fake-night, cycle c1.`), 'the fallback brief is on top');
+  const brief = report.slice(report.indexOf(`## ${BRIEF_TITLE}`));
+  assert.match(brief, /_The model did not answer: this is the computed summary/, 'the fallback is labelled');
+  assert.match(brief, /\n> Morning report: night fake-night, cycle c1\./, 'the fallback brief is in "In 5 lines"');
+  assert.match(report, /The reporter-agent model did not answer/, '"What went wrong" says so');
+  assert.ok(existsSync(fake.night.files.morningReportHtml), 'the HTML report is written too');
 });
 
-test('the reporter-agent brief is written at the top of morning-report.md, once', async (t) => {
+test('the reporter-agent brief is written under "In 5 lines" of both morning report files, once', async (t) => {
   const fake = fakeNight(t);
   await fake.run('c1');
   await fake.run('c2');
   const report = readFileSync(fake.night.files.morningReport, 'utf8');
-  assert.ok(report.startsWith(`${MORNING_BRIEF_HEADING}\n\n${SCRIPTED_BRIEF}\n\n---\n\n# Morning report: night fake-night, cycle c2.`), report);
-  assert.equal(report.split(MORNING_BRIEF_HEADING).length, 2, 'one brief, not one per cycle');
+  assert.ok(report.startsWith('# \u2600\ufe0f Good morning.'), report);
+  assert.ok(report.indexOf(SCRIPTED_BRIEF) > report.indexOf(`## ${BRIEF_TITLE}`), report);
+  assert.equal(report.split(SCRIPTED_BRIEF).length, 2, 'one brief, not one per cycle');
+  assert.ok(readFileSync(fake.night.files.morningReportHtml, 'utf8').includes(SCRIPTED_BRIEF));
   assert.equal(readFileSync(fake.night.files.briefFile, 'utf8'), `${SCRIPTED_BRIEF}\n`);
 });
 
@@ -150,7 +158,10 @@ test('publishMorningBrief: a brief that misses a flaky test of the history gets 
   publishMorningBrief(files, modelBrief);
   const expected = `${modelBrief}\nAlso flaky (missed by the reporter-agent, added by the check): test/flaky-timing.test.js.`;
   assert.equal(readFileSync(files.briefFile, 'utf8'), `${expected}\n`);
-  assert.ok(readFileSync(files.morningReport, 'utf8').startsWith(`${MORNING_BRIEF_HEADING}\n\n${expected}\n\n---\n\n`));
+  const report = readFileSync(files.morningReport, 'utf8');
+  assert.ok(report.includes(`> ${modelBrief}  \n> Also flaky (missed by the reporter-agent, added by the check): test/flaky-timing.test.js.`), report);
+  assert.match(report, /The reporter-agent brief left out `test\/flaky-timing\.test\.js`; the check added it\./);
+  assert.ok(readFileSync(join(dir, 'morning-report.html'), 'utf8').includes('added by the check'));
 });
 
 test('publishMorningBrief: a fallback summary that names every flaky file gets nothing added', (t) => {

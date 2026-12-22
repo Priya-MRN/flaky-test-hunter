@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { tool, type JsonObject, type JsonValue, type ToolDefinition, type ToolRiskLevel } from '@future-agi/omega-core';
 import {
@@ -21,14 +21,14 @@ import {
   triageAnswersOf,
   type CategoryDecision,
   type DiagnosisItem,
-  type TriageAgreement,
   type TriageAnswer,
 } from './diagnosis.js';
 import { applyFixStrategy, FIX_CATEGORIES, type FixCategory, type StrategyContext } from './fix-strategies.js';
 import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
 import { fixKeyFor, Ledger, type FixState, type LedgerEntry } from './ledger.js';
 import { branchSlug, checkId, cyclePaths, fixBranch, ID_PATTERN, nightPaths, resolveNightConfig, type NightConfig, type NightToolOptions } from './paths.js';
-import { renderReport, summarize, withMorningBrief, type CycleAgreement, type CycleInfraError, type ReportInput } from './report.js';
+import { cycleAgreement, writeMorningReport } from './morning.js';
+import { buildReportModel, renderReport, summarize, type CycleAgreement, type ReportInput } from './report.js';
 import { collectRuns, discoverTestFiles, runTestFiles, type InfraError } from './suite.js';
 import { MAIN_BRANCH, baselineFileSha, branchExists, ensureCleanMain, git, prepareWorkspace, readCloneFile, readWorkspace } from './workspace.js';
 
@@ -319,12 +319,7 @@ async function planFixes(config: NightConfig, input: JsonObject): Promise<JsonOb
 }
 
 function readAgreement(config: NightConfig, nightId: string, cycleId: string): CycleAgreement[] {
-  const saved = readJsonOr<{ agreement?: TriageAgreement } | undefined>(cyclePaths(config, nightId, cycleId).diagnosisFile, undefined);
-  return saved?.agreement ? [{ cycleId, ...saved.agreement }] : [];
-}
-
-function readTextOr(file: string, fallback: string): string {
-  return existsSync(file) ? readFileSync(file, 'utf8') : fallback;
+  return cycleAgreement(nightPaths(config, nightId), cycleId);
 }
 
 /* ---------- apply_fix ---------- */
@@ -467,16 +462,6 @@ async function verifyFix(config: NightConfig, input: JsonObject, signal?: AbortS
 
 /* ---------- write_report ---------- */
 
-function nightInfraErrors(cyclesDir: string): CycleInfraError[] {
-  if (!existsSync(cyclesDir)) return [];
-  return readdirSync(cyclesDir)
-    .sort((a, b) => a.localeCompare(b))
-    .flatMap((cycleId) => {
-      const saved = readJsonOr<Partial<Classification>>(path.join(cyclesDir, cycleId, 'classification.json'), {});
-      return (saved.infraErrors ?? []).map((error) => ({ ...error, cycleId }));
-    });
-}
-
 async function writeReport(config: NightConfig, input: JsonObject): Promise<JsonObject> {
   const nightId = idInput(input, 'nightId');
   const cycleId = idInput(input, 'cycleId');
@@ -484,28 +469,26 @@ async function writeReport(config: NightConfig, input: JsonObject): Promise<Json
   const cycle = cyclePaths(config, nightId, cycleId);
   const ledger = ledgerFor(config, nightId).all();
   const classification = readClassification(config, nightId, cycleId);
-  const history = readJsonOr<History>(night.historyFile, { cycles: [], tests: {} });
 
   const cycleInput: ReportInput = {
     title: `Cycle ${cycleId} report: night ${nightId}`,
+    heading: `Cycle ${cycleId} report: night ${nightId}`,
+    nightId,
     cycles: [cycleId],
     tests: classification.tests,
     ledger,
     infraErrors: classification.infraErrors.map((error) => ({ ...error, cycleId })),
     agreement: readAgreement(config, nightId, cycleId),
   };
-  const nightInput: ReportInput = {
-    title: `Morning report: night ${nightId}`,
-    cycles: history.cycles,
-    tests: Object.values(history.tests).sort((a, b) => a.id.localeCompare(b.id)),
-    ledger,
-    infraErrors: nightInfraErrors(night.cyclesDir),
-    agreement: history.cycles.flatMap((id) => readAgreement(config, nightId, id)),
+  atomicWriteFile(cycle.reportFile, renderReport(buildReportModel(cycleInput)));
+  // The last brief stays in "In 5 lines" until the reporter-agent writes the next one (see runner.ts).
+  const nightInput = writeMorningReport(night.runDir, { inProgressCycle: cycleId });
+  return {
+    reportPath: night.morningReport,
+    reportHtmlPath: night.morningReportHtml,
+    cycleReportPath: cycle.reportFile,
+    summary: summarize(nightInput),
   };
-  atomicWriteFile(cycle.reportFile, renderReport(cycleInput));
-  // The last brief stays on top until the reporter-agent writes the next one (see runner.ts).
-  atomicWriteFile(night.morningReport, withMorningBrief(renderReport(nightInput), readTextOr(night.briefFile, '')));
-  return { reportPath: night.morningReport, cycleReportPath: cycle.reportFile, summary: summarize(nightInput) };
 }
 
 /* ---------- tool definitions ---------- */

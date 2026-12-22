@@ -160,7 +160,8 @@ test('run_suite resumes after a kill and classify_results keeps infra errors apa
 
   const report = await env.call('write_report', { nightId: NIGHT, cycleId: CYCLE });
   const text = readFileSync(report.reportPath as string, 'utf8');
-  assert.match(text, /## Infrastructure errors \(not test failures\)\n\n- cycle c1, run 0, `test\/crash\.test\.js`: exit 3 with no TAP results/);
+  assert.match(text, /- 2 infrastructure errors: runs that gave no test results \(not counted as test failures\)\. First: cycle c1, run 0, `test\/crash\.test\.js`: exit 3 with no TAP results/);
+  assert.match(text, /\| Infrastructure errors \| 2 \|/);
 });
 
 test('plan_fixes reads the model leniently, falls back to heuristics and never fixes a broken test', async (t) => {
@@ -207,8 +208,9 @@ test('plan_fixes: per-test answers, agreement with the rules, both categories ke
   );
   const report = await env.call('write_report', { nightId: NIGHT, cycleId: CYCLE });
   const text = readFileSync(report.reportPath as string, 'utf8');
-  assert.match(text, /Triage, cycle c1: triage-agent agreed with the rules on 2 of 4 tests \(1 without a usable answer\)\./);
-  assert.match(text, /\| timing \| model\+heuristic-disagree \|/);
+  assert.match(text, /\| Triage agreement \| triage-agent agreed with the rules on 2 of 4 tests \(1 without a usable answer\) \|/);
+  assert.match(text, /The triage agent disagreed with the rules on 1 of 4 diagnoses \(c1\)\. Where the rules had an answer, the rules won\./);
+  assert.match(text, /\| timing \| rules \(model said random\) \|/);
   assert.match(report.summary as string, /triage-agent agreed with the rules on 2 of 4 tests/);
 });
 
@@ -285,9 +287,10 @@ test('verify_fix verifies good fixes, then the full night writes a report; nothi
   assert.ok((report.summary as string).length <= 600);
   assert.match(report.summary as string, /3 verified, 0 reverted/);
   const text = readFileSync(report.reportPath as string, 'utf8');
-  assert.match(text, /\| test\/flaky-random\.test\.js > a small order stays under the small-order limit \| 30% \(3\/10\) \| random \| model \| nightshift\/n1\/flaky-random-random \| verified \|/);
-  assert.match(text, /\| timing \| heuristic \|/);
-  assert.match(text, /## Needs a human: real bug\n\n- `test\/broken-always\.test\.js > bulkDiscount applies at exactly the bulk threshold` fails 10\/10: Expected values to be strictly equal: \/ 0 !== 0\.1\. Real bug/);
+  assert.match(text, /\| test\/flaky-random\.test\.js > a small order stays under the small-order limit \| 30% \(3\/10\) \| random \| model \| `nightshift\/n1\/flaky-random-random` \| Fixed and verified \(0\/\d+\) \|/);
+  assert.match(text, /\| timing \| rules \|/);
+  assert.match(text, /1\. Real bug: `test\/broken-always\.test\.js > bulkDiscount applies at exactly the bulk threshold`\n   - Fails 10\/10 runs: `Expected values to be strictly equal: \/ 0 !== 0\.1`/);
+  assert.ok(existsSync(join(env.runsDir, NIGHT, 'morning-report.html')));
   assert.ok(existsSync(join(env.runsDir, NIGHT, 'cycles', CYCLE, 'report.md')));
 
   assert.deepEqual(readdirSync(env.base).sort(), ['runs', 'source', 'work'], 'nothing written beside the two roots');

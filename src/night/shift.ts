@@ -25,6 +25,9 @@ export interface ShiftState extends JsonObject {
   pid: number;
 }
 
+/** A change to the saved state. `endedAt` (when the driver finished) is only written as the shift ends. */
+type ShiftChange = Pick<Partial<ShiftState>, 'cycle' | 'phase' | 'nextCycleAt'> & { endedAt?: string };
+
 export interface ShiftOptions {
   readonly nightId: string;
   readonly hours: number;
@@ -171,7 +174,7 @@ class ShiftDriver {
     logLine(this.files.shiftLog, this.deps.now, entry);
   }
 
-  private save(change: Pick<Partial<ShiftState>, 'cycle' | 'phase' | 'nextCycleAt'>): void {
+  private save(change: ShiftChange): void {
     this.state = { ...this.state, ...change } as ShiftState;
     atomicWriteJson(this.files.shiftFile, this.state);
   }
@@ -210,6 +213,8 @@ class ShiftDriver {
 
   /** The morning report from the newest cycle that can report; a 3-line note when none can. */
   private async finish(): Promise<void> {
+    // Recorded first, so the morning report shows the shift as over: a drained cycle is waiting, not running.
+    this.save({ endedAt: this.deps.now().toISOString() });
     let reported = false;
     for (let index = this.state.cycle; index >= 1 && !reported; index -= 1) {
       const cycleId = cycleIdFor(index);

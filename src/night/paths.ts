@@ -41,29 +41,46 @@ export function checkId(kind: string, value: string): string {
   return value;
 }
 
-export interface NightPaths {
+/** The files of one night's run folder that the reports read and write. */
+export interface RunDirFiles {
   readonly runDir: string;
-  readonly workDir: string;
   readonly ledgerFile: string;
   readonly historyFile: string;
-  readonly workspaceFile: string;
+  readonly shiftFile: string;
   readonly morningReport: string;
-  /** The reporter-agent's latest brief, put at the top of the morning report. */
+  readonly morningReportHtml: string;
+  /** The reporter-agent's latest brief, shown in the morning report's "In 5 lines" section. */
   readonly briefFile: string;
+  /** Whether that brief is the model's fallback, and which flaky files the check added to it. */
+  readonly briefMetaFile: string;
   readonly cyclesDir: string;
+}
+
+export function runDirFiles(runDir: string): RunDirFiles {
+  return {
+    runDir,
+    ledgerFile: path.join(runDir, 'ledger.jsonl'),
+    historyFile: path.join(runDir, 'history.json'),
+    shiftFile: path.join(runDir, 'shift.json'),
+    morningReport: path.join(runDir, 'morning-report.md'),
+    morningReportHtml: path.join(runDir, 'morning-report.html'),
+    briefFile: path.join(runDir, 'morning-brief.md'),
+    briefMetaFile: path.join(runDir, 'morning-brief.json'),
+    cyclesDir: path.join(runDir, 'cycles'),
+  };
+}
+
+export interface NightPaths extends RunDirFiles {
+  readonly workDir: string;
+  readonly workspaceFile: string;
 }
 
 export function nightPaths(config: NightConfig, nightId: string): NightPaths {
   const runDir = path.join(config.runsDir, checkId('nightId', nightId));
   return {
-    runDir,
+    ...runDirFiles(runDir),
     workDir: path.join(config.workRoot, nightId, 'sample-target'),
-    ledgerFile: path.join(runDir, 'ledger.jsonl'),
-    historyFile: path.join(runDir, 'history.json'),
     workspaceFile: path.join(runDir, 'workspace.json'),
-    morningReport: path.join(runDir, 'morning-report.md'),
-    briefFile: path.join(runDir, 'morning-brief.md'),
-    cyclesDir: path.join(runDir, 'cycles'),
   };
 }
 

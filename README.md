@@ -102,7 +102,36 @@ report. Files in `runs\<id>\`:
 | `trace.json` | Omega runtime trace. |
 | `workflow-runs.json` | Omega run store: one record per cycle run. |
 | `ledger.jsonl` | The fix ledger (see above). |
-| `morning-report.md` | The morning report, with the reporter-agent's brief on top. |
+| `morning-report.md` | The morning report: a standard handover, same sections every night. |
+| `morning-report.html` | The same report as one self-contained page (inline CSS, no scripts, light/dark, prints well). |
+| `morning-brief.md`, `morning-brief.json` | The reporter-agent's latest brief, and whether it was the fallback or missed a flaky test. |
+
+The morning report starts with a computed verdict, then the work that needs you, then what went wrong. An excerpt
+(from the `night-2026-12-21-0908` data):
+
+```markdown
+# ☀️ Good morning. Here is what the night crew did.
+
+Night night-2026-12-21-0908 · from 03:38 UTC · deadline 09:53 UTC · 31 cycles (c1 to c31) · 6000 test runs
+
+> 3 flaky tests fixed and verified, 1 real bug needs you.
+
+## ⚠️ What went wrong (honest)
+
+- `test/flaky-shared-state.test.js > visit counter > counts the second visit` is flaky (31%, 185/600), not broken, but the triage agent labelled it real-bug in c13, so that fix was skipped. The model got it wrong.
+- `test/flaky-timing.test.js > slug job finishes before the timeout` is flaky (39%, 234/600), not broken, but the triage agent labelled it real-bug in c7, so that fix was skipped. The model got it wrong.
+- 1 cycle (c31) was still waiting at the deadline. It can be resumed.
+```
+
+Sections, always in this order (an empty one says "None."): Needs you, What went wrong, Flaky tests, Overnight in
+numbers, and "In 5 lines", the reporter-agent's brief, labelled as model-written. Every other number is computed from
+`ledger.jsonl`, `history.json` and `shift.json`. To rebuild both files for a night from its run folder:
+
+```powershell
+npm run report -- --night <id>
+```
+
+It never writes into `evidence/`.
 
 Restart behaviour:
 

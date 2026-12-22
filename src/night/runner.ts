@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
   AgentWorkflowRunner,
@@ -23,10 +23,11 @@ import {
   type ToolDefinition,
   type ToolExecutionContext,
 } from '@future-agi/omega-core';
-import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
-import { cyclePaths, ID_PATTERN, nightPaths, resolveNightConfig } from './paths.js';
+import { atomicWriteJson, readJsonOr } from './fsx.js';
+import { cyclePaths, ID_PATTERN, nightPaths, resolveNightConfig, runDirFiles } from './paths.js';
 import { emptyHistory, type History } from './classify.js';
-import { completeBrief, flakyFilesOf, withMorningBrief } from './report.js';
+import { writeBrief, writeMorningReport } from './morning.js';
+import { completeBrief, flakyFilesOf, missingFiles } from './report.js';
 import { CREW_MODEL, cycleWorkflow, type CycleInput } from './workflow.js';
 
 /* ---------- ids, paths and log lines ---------- */
@@ -47,7 +48,9 @@ export interface NightFiles {
   readonly runDir: string;
   readonly cyclesDir: string;
   readonly morningReport: string;
+  readonly morningReportHtml: string;
   readonly briefFile: string;
+  readonly briefMetaFile: string;
   /** The night's classification history: which tests are flaky. */
   readonly historyFile: string;
   readonly shiftLog: string;
@@ -58,15 +61,20 @@ export interface NightFiles {
 }
 
 export function nightFiles(runsDir: string, nightId: string): NightFiles {
-  const { runDir, cyclesDir, morningReport, briefFile, historyFile } = nightPaths(resolveNightConfig({ runsDir }), nightId);
+  const { runDir, cyclesDir, morningReport, morningReportHtml, briefFile, briefMetaFile, historyFile, shiftFile } = nightPaths(
+    resolveNightConfig({ runsDir }),
+    nightId,
+  );
   return {
     runDir,
     cyclesDir,
     morningReport,
+    morningReportHtml,
     briefFile,
+    briefMetaFile,
     historyFile,
     shiftLog: path.join(runDir, 'shift.log.jsonl'),
-    shiftFile: path.join(runDir, 'shift.json'),
+    shiftFile,
     pidFile: path.join(runDir, 'shift.pid'),
     traceFile: path.join(runDir, 'trace.json'),
     runStoreFile: path.join(runDir, 'workflow-runs.json'),
@@ -129,17 +137,33 @@ export function createCrewProvider(env: NodeJS.ProcessEnv = process.env): ModelP
   return createOllamaChatProvider(options);
 }
 
+export interface PublishOptions {
+  /** True when the reporter-agent's model did not answer and the brief is the plain summary it fell back to. */
+  readonly fallback?: boolean;
+  readonly now?: Date;
+}
+
 /**
- * Puts the reporter-agent's brief (or its fallback, the plain summary) at the top of the morning report, with any
- * flaky test of the night's history that it leaves out added by {@link completeBrief}.
+ * Saves the reporter-agent's brief (or its fallback, the plain summary), with any flaky test of the night's history
+ * that it leaves out added by {@link completeBrief}, then rebuilds both morning report files (Markdown and HTML) from
+ * the run folder, with the brief in their "In 5 lines" section.
  */
-export function publishMorningBrief(files: Pick<NightFiles, 'morningReport' | 'briefFile' | 'historyFile'>, modelBrief: string): void {
+export function publishMorningBrief(files: Pick<NightFiles, 'morningReport' | 'briefFile' | 'historyFile'>, modelBrief: string, options: PublishOptions = {}): void {
   if (modelBrief.trim() === '') return;
+  const runDir = path.dirname(files.morningReport);
   const history = readJsonOr<History>(files.historyFile, emptyHistory());
-  const brief = completeBrief(modelBrief.trim(), flakyFilesOf(Object.values(history.tests ?? {})));
-  atomicWriteFile(files.briefFile, `${brief}\n`);
-  const report = existsSync(files.morningReport) ? readFileSync(files.morningReport, 'utf8') : '';
-  atomicWriteFile(files.morningReport, withMorningBrief(report, brief));
+  const flakyFiles = flakyFilesOf(Object.values(history.tests ?? {}));
+  const brief = completeBrief(modelBrief.trim(), flakyFiles);
+  writeBrief({ ...runDirFiles(runDir), briefFile: files.briefFile }, brief, {
+    fallback: options.fallback === true,
+    missed: missingFiles(modelBrief, flakyFiles),
+  });
+  writeMorningReport(runDir, { now: options.now });
+}
+
+/** True when the run's brief step failed and its error handler put the plain summary in its place. */
+export function briefFellBack(run: { readonly steps?: readonly { readonly nodeId: string; readonly errorHandled?: unknown }[] }): boolean {
+  return (run.steps ?? []).some((step) => step.nodeId === 'brief' && step.errorHandled !== undefined);
 }
 
 /* ---------- the runner ---------- */
@@ -291,7 +315,9 @@ export async function runOrResumeCycle(night: NightRunner, request: CycleRequest
     metadata: { nightId: night.nightId, cycleId, ...(saved ? { resumedFromRunId: saved.workflowRunId } : {}) },
   });
   // The workflow's output is the brief node's content: the reporter-agent's brief, or the plain summary it fell back to.
-  if (run.status === 'succeeded' && typeof run.output === 'string') publishMorningBrief(night.files, run.output);
+  if (run.status === 'succeeded' && typeof run.output === 'string') {
+    publishMorningBrief(night.files, run.output, { fallback: briefFellBack(run), now: night.now() });
+  }
   return { cycleId, status: run.status, runId: run.id, resumed: saved !== undefined, alreadyFinished: false };
 }
 
