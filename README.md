@@ -154,6 +154,31 @@ Get-Content runs\plug\ledger.jsonl
 git -C .nightshift-work\plug\sample-target log --all --reflog --grep "Fix-Key" --oneline
 ```
 
+## 6-hour proof (real runs)
+
+Two real shifts on this machine against `sample-target/`, exported with `npm run proof:export -- --night <id>`. Each
+`evidence/<night>/` folder holds byte-for-byte copies of `shift.json`, `ledger.jsonl`, `history.json` and the morning
+report, plus `shift-events.jsonl`: the `heartbeat`, `shift.*`, `cycle.ended` and `report.*` lines of the 22 MB / 16 MB
+`shift.log.jsonl`, unedited and in order. `SHA256SUMS` covers those files and the full logs, which stay local.
+`proof.md` holds the numbers, computed from the files. Times are UTC.
+
+| Night | Code (`main`) | Start | End | Span | Heartbeats | Cycles | Outcome |
+|---|---|---|---|---|---|---|---|
+| [`night-2026-12-21-0908`](evidence/night-2026-12-21-0908/) | `93cb504` | 12-21 03:38:32 | 12-21 09:53:45 (`shift.done`) | 6 h 14 m | 375 | 31: 30 succeeded, 1 `waiting` (c31, drained at the deadline), 0 failed | Full 6-hour shift |
+| [`night-2026-12-21-1800`](evidence/night-2026-12-21-1800/) | `b73aa22` | 12-21 12:30:52 | 12-21 16:55:57 (last heartbeat); `shift.done` 12-22 06:17:28 | 4 h 24 m | 269 | 24/24 succeeded | Power-off, then a real resume |
+
+Run 2 is **not** a second 6-hour run. The PC was shut down at 16:56 (Windows event 1074, power off by the user). On
+12-22 the same command restarted the same night: `shift.started` with `resumed: true`, then `shift.done`, and no new
+cycle because the deadline (12-21 18:45:52) had passed. It counts as a 4 h 24 m run plus a real resume after a power-off.
+
+Verify it yourself:
+
+```sh
+cd evidence/night-2026-12-21-0908 && sha256sum -c --ignore-missing SHA256SUMS
+grep -c '"kind":"heartbeat"' ../*/shift-events.jsonl   # 375 and 269
+cat proof.md   # computed facts; the full-log hashes are in SHA256SUMS
+```
+
 ## Tests and evals
 
 ```powershell

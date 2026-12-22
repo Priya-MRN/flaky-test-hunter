@@ -15,6 +15,7 @@
     "plug-test": "tsx scripts/pull-the-plug.ts",
     "workflow:export": "tsx scripts/export-workflow.ts",
     "eval:agent": "tsx scripts/eval-agent.ts",
+    "proof:export": "tsx scripts/export-shift-proof.ts",
     "prepack": "npm run check:scaffold"
   },
   "dependencies": {
