@@ -1,0 +1,9 @@
+{
+  "nightId": "night-2026-12-21-1800",
+  "startedAt": "2026-12-21T12:30:52.415Z",
+  "deadline": "2026-12-21T18:45:52.415Z",
+  "cycle": 24,
+  "phase": "done",
+  "nextCycleAt": null,
+  "pid": 2108
+}

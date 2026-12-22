@@ -1,0 +1,2 @@
+# Shift proof files are verbatim copies checked by SHA256SUMS: never convert their line endings.
+evidence/** -text
