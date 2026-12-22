@@ -162,6 +162,10 @@ report, plus `shift-events.jsonl`: the `heartbeat`, `shift.*`, `cycle.ended` and
 `shift.log.jsonl`, unedited and in order. `SHA256SUMS` covers those files and the full logs, which stay local.
 `proof.md` holds the numbers, computed from the files. Times are UTC.
 
+The export reads `runs/<id>/` and always writes `evidence/<id>/`; the night id must be a plain folder name (letters,
+digits, `.`, `_`, `-`, no `..`). Set `FTH_RUNS_DIR` to read another runs folder, for example
+`$env:FTH_RUNS_DIR='D:\runs'; npm run proof:export -- --night <id>`.
+
 | Night | Code (`main`) | Start | End | Span | Heartbeats | Cycles | Outcome |
 |---|---|---|---|---|---|---|---|
 | [`night-2026-12-21-0908`](evidence/night-2026-12-21-0908/) | `93cb504` | 12-21 03:38:32 | 12-21 09:53:45 (`shift.done`) | 6 h 14 m | 375 | 31: 30 succeeded, 1 `waiting` (c31, drained at the deadline), 0 failed | Full 6-hour shift |

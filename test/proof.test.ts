@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { test } from 'node:test';
+import { isValidNightId } from '../src/night/runner.js';
 import {
+  confinePath,
   countLinesContaining,
   eventKind,
   filterShiftEvents,
   formatSpan,
+  isPathInside,
   isProofKind,
   ledgerFinalStates,
   renderProof,
@@ -106,6 +110,36 @@ test('ledgerFinalStates keeps the last state per fix key', () => {
 test('formatSpan floors to whole minutes', () => {
   assert.equal(formatSpan(0), '0 h 0 m');
   assert.equal(formatSpan(((4 * 60) + 24) * 60_000 + 59_999), '4 h 24 m');
+});
+
+test('the export rejects night ids that are not a plain folder name', () => {
+  for (const id of ['../x', 'a/b', 'a\\b', '', '..', '.', 'x..y', '/abs', 'C:\\x']) {
+    assert.equal(isValidNightId(id), false, JSON.stringify(id));
+  }
+  for (const id of ['night-2026-12-21-0908', 'night-2026-12-21-1800']) {
+    assert.equal(isValidNightId(id), true, id);
+  }
+});
+
+test('isPathInside accepts normal children and rejects .. escapes, the parent itself and other roots', () => {
+  const root = path.resolve('proj', 'evidence');
+  assert.equal(isPathInside(root, path.join(root, 'night-1')), true);
+  assert.equal(isPathInside(root, path.join(root, 'a', 'b')), true);
+  assert.equal(isPathInside(root, path.join(root, '..foo')), true);
+  assert.equal(isPathInside(root, root), false);
+  assert.equal(isPathInside(root, path.join(root, '..')), false);
+  assert.equal(isPathInside(root, path.join(root, '..', 'runs')), false);
+  assert.equal(isPathInside(root, path.resolve(root, '../../x')), false);
+  assert.equal(isPathInside(root, path.resolve('elsewhere')), false);
+});
+
+test('confinePath returns the resolved child or throws on an escape', () => {
+  const root = path.resolve('proj', 'runs');
+  assert.equal(confinePath(root, 'night-1', 'night dir'), path.join(root, 'night-1'));
+  assert.throws(() => confinePath(root, '../x', 'night dir'), /night dir .* is not inside/);
+  assert.throws(() => confinePath(root, '..', 'night dir'), /is not inside/);
+  assert.throws(() => confinePath(root, '', 'night dir'), /is not inside/);
+  assert.throws(() => confinePath(root, path.resolve('elsewhere'), 'out dir'), /out dir .* is not inside/);
 });
 
 test('renderSha256Sums writes sha256sum-compatible lines', () => {

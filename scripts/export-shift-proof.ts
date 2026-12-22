@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { defaultRunsDir } from '../src/night/exec.js';
+import { isValidNightId } from '../src/night/runner.js';
 import {
   type ChecksumEntry,
   type ProofFile,
+  confinePath,
   countLinesContaining,
   filterShiftEvents,
   ledgerFinalStates,
@@ -12,29 +15,37 @@ import {
   renderSha256Sums,
   summarizeEvents,
 } from '../src/proof/shift-proof.js';
+import { PROJECT_ROOT } from '../src/sandbox.js';
 
 /**
  * Exports the proof of one real shift: verbatim copies, a verbatim line subset of the shift log, checksums and a
  * computed `proof.md`. Never writes to the runs folder.
  *
- *   tsx scripts/export-shift-proof.ts --night <id> [--runs-dir <dir>] [--out <dir>]
+ * Reads `<runs>/<night>` (runs folder: env `FTH_RUNS_DIR`, else `<project>/runs`) and always writes
+ * `<project>/evidence/<night>`. Both paths are built only from a validated night id and checked for containment.
+ *
+ *   npm run proof:export -- --night <id>
  */
-const { values } = parseArgs({
-  options: {
-    night: { type: 'string' },
-    'runs-dir': { type: 'string' },
-    out: { type: 'string' },
-  },
-});
+const USAGE =
+  'usage: npm run proof:export -- --night <id>\n' +
+  '  <id>: letters, digits, ".", "_" and "-" (no ".."); set FTH_RUNS_DIR to read another runs folder';
 
-const night = values.night;
-if (!night) {
-  console.error('usage: tsx scripts/export-shift-proof.ts --night <id> [--runs-dir <dir>] [--out <dir>]');
+let night: string | undefined;
+try {
+  night = parseArgs({ options: { night: { type: 'string' } } }).values.night;
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  console.error(USAGE);
+  process.exit(2);
+}
+if (night === undefined || !isValidNightId(night)) {
+  console.error(night === undefined ? 'missing --night' : `invalid night id: ${JSON.stringify(night)}`);
+  console.error(USAGE);
   process.exit(2);
 }
 
-const nightDir = resolve(values['runs-dir'] ?? process.env.FTH_RUNS_DIR ?? 'runs', night);
-const outDir = resolve(values.out ?? join('evidence', night));
+const nightDir = confinePath(defaultRunsDir(), night, 'night dir');
+const outDir = confinePath(join(PROJECT_ROOT, 'evidence'), night, 'out dir');
 const ONE_MB = 1024 * 1024;
 
 const sha256 = (data: Buffer): string => createHash('sha256').update(data).digest('hex');
