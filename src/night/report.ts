@@ -158,6 +158,24 @@ export function withMorningBrief(report: string, brief: string | undefined): str
   return text === '' ? body : `${MORNING_BRIEF_HEADING}\n\n${text}${MORNING_BRIEF_END}${body}`;
 }
 
+/** The files of the flaky tests, once each, sorted (the test id stands in when the file is unknown). */
+export function flakyFilesOf(tests: readonly TestStats[]): string[] {
+  const files = tests.filter((test) => test.kind === 'flaky').map((test) => test.file || test.id);
+  return [...new Set(files)].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The brief, plus one line naming the flaky files it leaves out (a small model drops items). Unchanged when it names
+ * every file. Matching is by file path.
+ */
+export function completeBrief(brief: string, flakyFiles: readonly string[]): string {
+  const missing = [...new Set(flakyFiles)].filter((file) => file !== '' && !brief.includes(file)).sort((a, b) => a.localeCompare(b));
+  if (missing.length === 0) return brief;
+  const line = `Also flaky (missed by the reporter-agent, added by the check): ${missing.join(', ')}.`;
+  const text = brief.trimEnd();
+  return text === '' ? line : `${text}\n${line}`;
+}
+
 /** A plain one-paragraph summary, at most {@link SUMMARY_MAX_CHARS} characters. */
 export function summarize(input: ReportInput): string {
   const views = fixViews(input.ledger);

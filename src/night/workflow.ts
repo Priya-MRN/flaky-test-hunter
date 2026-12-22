@@ -193,6 +193,7 @@ export function triageOneWorkflow(): OmegaWorkflow {
 const REPORTER_INSTRUCTIONS = [
   'You write the morning brief for the team that owns this test suite.',
   'Turn the report summary you get into exactly 5 short lines: what ran, which tests are flaky, which need a human, which fixes are waiting on branches, and what to do first.',
+  'On the flaky line, name every flaky test by its file name; never write "and others".',
   'Use only facts from the summary. Plain text, no markdown headings.',
 ].join('\n');
 
