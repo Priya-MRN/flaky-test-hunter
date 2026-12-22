@@ -103,7 +103,8 @@ report. Files in `runs\<id>\`:
 | `workflow-runs.json` | Omega run store: one record per cycle run. |
 | `ledger.jsonl` | The fix ledger (see above). |
 | `morning-report.md` | The morning report: a standard handover, same sections every night. |
-| `morning-report.html` | The same report as one self-contained page (inline CSS, no scripts, light/dark, prints well). |
+| `morning-report.html` | The "Night Shift handover": one self-contained page (inline CSS, no scripts, no web fonts) with the numbers, what needs you, a timeline of every cycle's 6 steps, what got done, and "Can you trust it?". Phone layout below 760 px, prints with colours. |
+| `quality-gate.json` | Optional: the SonarQube Cloud quality gate of `main`, written by `npm run sonar:status -- --night <id>`. Without it the page says "not checked". |
 | `morning-brief.md`, `morning-brief.json` | The reporter-agent's latest brief, and whether it was the fallback or missed a flaky test. |
 
 The morning report starts with a computed verdict, then the work that needs you, then what went wrong. An excerpt
@@ -131,7 +132,13 @@ numbers, and "In 5 lines", the reporter-agent's brief, labelled as model-written
 npm run report -- --night <id>
 ```
 
-It never writes into `evidence/`.
+It never writes into `evidence/`, and it never fetches anything. The HTML page also reads the driver's lines of
+`shift.log.jsonl` (cycle times, restarts, heartbeat gaps), the newest `runs\plug-*\plug-test-result.md`, and
+`evidence\<id>\SHA256SUMS` when they exist; a value it cannot find is left out. To add the SonarQube gate first:
+
+```powershell
+npm run sonar:status -- --night <id>
+```
 
 Restart behaviour:
 

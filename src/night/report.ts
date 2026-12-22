@@ -126,7 +126,7 @@ export function fixViews(entries: readonly LedgerEntry[]): FixView[] {
   return [...views.values()];
 }
 
-function percent(rate: number): string {
+export function percent(rate: number): string {
   return `${Math.round(rate * 100)}%`;
 }
 
@@ -255,7 +255,7 @@ export type SectionId = (typeof SECTIONS)[number]['id'];
 
 const CREW_NAMES = 'workspace-keeper, rerunner, classifier, triage-agent, fix-planner, fixer, report-writer, reporter-agent';
 
-function plural(n: number, word: string): string {
+export function plural(n: number, word: string): string {
   return n === 1 ? `1 ${word}` : `${n} ${word}s`;
 }
 
@@ -272,7 +272,7 @@ function cycleNumber(id: string): number {
   return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
 }
 
-function byCycle(a: string, b: string): number {
+export function byCycle(a: string, b: string): number {
   return cycleNumber(a) - cycleNumber(b) || a.localeCompare(b);
 }
 
@@ -283,18 +283,24 @@ export function cycleRange(ids: readonly string[]): string {
   return `${sorted[0]} to ${sorted.at(-1)}`;
 }
 
-function timeOf(iso: string | undefined): Date | undefined {
+export function timeOf(iso: string | undefined): Date | undefined {
   const date = iso === undefined ? undefined : new Date(iso);
   return date && Number.isFinite(date.getTime()) ? date : undefined;
 }
 
-/** `HH:MM UTC`. */
-export function utcTime(date: Date): string {
+/** `HH:MM` in UTC. */
+export function hhmm(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`;
+  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
-function duration(ms: number): string {
+/** `HH:MM UTC`. */
+export function utcTime(date: Date): string {
+  return `${hhmm(date)} UTC`;
+}
+
+/** `6 h 15 m`, or `12 m` under an hour. */
+export function duration(ms: number): string {
   const minutes = Math.max(0, Math.round(ms / 60_000));
   const hours = Math.floor(minutes / 60);
   return hours > 0 ? `${hours} h ${minutes % 60} m` : `${minutes} m`;
@@ -318,11 +324,12 @@ function timingParts(shift: ShiftTiming | undefined): string[] {
   return parts;
 }
 
-function allCycles(input: ReportInput): string[] {
+/** Every cycle the history or a checkpoint knows, once each. */
+export function allCycles(input: ReportInput): string[] {
   return [...new Set([...input.cycles, ...(input.cycleOutcomes ?? []).map((cycle) => cycle.cycleId)])];
 }
 
-function totalRuns(tests: readonly TestStats[]): number {
+export function totalRuns(tests: readonly TestStats[]): number {
   return tests.reduce((sum, test) => sum + test.runs, 0);
 }
 
@@ -340,27 +347,27 @@ function factsOf(input: ReportInput): string {
 }
 
 /** Per test: the fix shown, the other attempts, and whether it is fixed. */
-interface TestFixes {
+export interface TestFixes {
   readonly test: TestStats;
   readonly fix?: FixView;
   readonly others: readonly FixView[];
 }
 
-interface Facts {
+export interface Facts {
   readonly input: ReportInput;
   readonly views: readonly FixView[];
   readonly flaky: readonly TestFixes[];
   readonly broken: readonly TestFixes[];
 }
 
-function factsFrom(input: ReportInput): Facts {
+export function factsFrom(input: ReportInput): Facts {
   const views = fixViews(input.ledger);
   const withFixes = (kind: TestStats['kind']) =>
     input.tests.filter((test) => test.kind === kind).map((test) => ({ test, ...fixesFor(views, test) }));
   return { input, views, flaky: withFixes('flaky'), broken: withFixes('broken') };
 }
 
-function isFixed(entry: TestFixes): boolean {
+export function isFixed(entry: TestFixes): boolean {
   return entry.fix?.state === 'verified';
 }
 
@@ -384,7 +391,7 @@ function reruns(view: FixView): string {
 }
 
 /** "Fixed and verified (0/20)", "Skipped: labelled real-bug", "Reverted: still flaky (3/20)". */
-function stateWords(view: FixView | undefined): string {
+export function stateWords(view: FixView | undefined): string {
   switch (view?.state) {
     case undefined:
       return 'No fix planned';
@@ -429,24 +436,37 @@ function flakyRows(facts: Facts): FlakyRow[] {
 
 const HINT_RE = /Look at (\S+:\d+)(?: `([^`]*)`)?(?: \(in ([^)]+)\))?/;
 
-function hintSteps(note: string | undefined): Line[] {
-  const match = HINT_RE.exec(note ?? '');
-  if (!match) return [['No source hint was found; start from the failing assertion.']];
+/** Where to look for a real bug: `src/cart.js:19`, the line and its function, from the fixer's note. */
+export interface BugHint {
+  readonly location: string;
+  readonly snippet?: string;
+  readonly fn?: string;
+}
+
+/** The source hint of a real bug, from the note of its skipped (real-bug) fix; undefined when there is none. */
+export function bugHintOf(entry: TestFixes): BugHint | undefined {
+  const latest = entry.fix?.state === 'skipped' ? entry.fix : entry.others.find((view) => view.category === 'real-bug');
+  const match = HINT_RE.exec(latest?.note ?? entry.fix?.note ?? '');
+  if (!match) return undefined;
   const [, location, snippet, fn] = match;
-  const where: Span[] = ['Look at ', { code: location }];
-  if (fn) where.push(` in ${fn}`);
-  if (snippet) where.push(': ', { code: snippet });
+  return { location, ...(snippet ? { snippet } : {}), ...(fn ? { fn } : {}) };
+}
+
+function hintSteps(hint: BugHint | undefined): Line[] {
+  if (!hint) return [['No source hint was found; start from the failing assertion.']];
+  const where: Span[] = ['Look at ', { code: hint.location }];
+  if (hint.fn) where.push(` in ${hint.fn}`);
+  if (hint.snippet) where.push(': ', { code: hint.snippet });
   return [where];
 }
 
 function bugItem(entry: TestFixes): NeedItem {
   const { test } = entry;
-  const latest = entry.fix?.state === 'skipped' ? entry.fix : entry.others.find((view) => view.category === 'real-bug');
   return {
     title: ['Real bug: ', { code: test.id }],
     steps: [
       [`Fails ${test.fails}/${test.runs} runs: `, { code: assertionOf(test.sampleError) }],
-      ...hintSteps(latest?.note ?? entry.fix?.note),
+      ...hintSteps(bugHintOf(entry)),
       ['Not auto-fixed: the crew only reports real bugs. Fix the code, not the test.'],
     ],
   };
@@ -478,23 +498,29 @@ function unfixedItem(entry: TestFixes): NeedItem {
   };
 }
 
-function needsYouOf(facts: Facts): NeedItem[] {
+/** The verified fixes of each flaky file, in the order they were planned. */
+export function verifiedByFile(facts: Facts): Map<string, FixView[]> {
   const flakyFiles = new Set(facts.flaky.map((entry) => entry.test.file));
-  const verifiedByFile = new Map<string, FixView[]>();
+  const byFile = new Map<string, FixView[]>();
   for (const view of facts.views) {
     if (view.state !== 'verified' || !flakyFiles.has(view.file)) continue;
-    verifiedByFile.set(view.file, [...(verifiedByFile.get(view.file) ?? []), view]);
+    byFile.set(view.file, [...(byFile.get(view.file) ?? []), view]);
   }
+  return byFile;
+}
+
+function needsYouOf(facts: Facts): NeedItem[] {
   return [
     ...facts.broken.map(bugItem),
-    ...[...verifiedByFile.entries()].map(([file, verified]) => reviewItem(file, verified)),
+    ...[...verifiedByFile(facts).entries()].map(([file, verified]) => reviewItem(file, verified)),
     ...facts.flaky.filter((entry) => !isFixed(entry)).map(unfixedItem),
   ];
 }
 
 /* ---------- what went wrong ---------- */
 
-function misjudged(facts: Facts): Line[] {
+/** Flaky tests the triage agent labelled real-bug, so their fix was skipped. */
+export function misjudged(facts: Facts): Line[] {
   return facts.flaky.flatMap((entry) => {
     const skipped = facts.views.filter((view) => view.file === entry.test.file && view.state === 'skipped' && view.category === 'real-bug');
     if (skipped.length === 0) return [];
@@ -510,7 +536,7 @@ function misjudged(facts: Facts): Line[] {
   });
 }
 
-function reverts(facts: Facts): Line[] {
+export function reverts(facts: Facts): Line[] {
   return facts.views
     .filter((view) => view.state === 'reverted')
     .map((view) => [`The ${view.category} fix for `, { code: view.file }, ` was reverted: verification still failed${reruns(view)}.`]);
@@ -533,7 +559,8 @@ function triageLines(agreement: readonly CycleAgreement[] | undefined): Line[] {
   return lines;
 }
 
-function cycleLines(input: ReportInput): Line[] {
+/** Failed cycles, and cycles still waiting (cut off by the deadline or a stop). */
+export function cycleLines(input: ReportInput): Line[] {
   const outcomes = input.cycleOutcomes ?? [];
   const ids = (state: CycleState) => outcomes.filter((cycle) => cycle.state === state).map((cycle) => cycle.cycleId).sort(byCycle);
   const failed = ids('failed');
@@ -548,7 +575,7 @@ function cycleLines(input: ReportInput): Line[] {
   return lines;
 }
 
-function infraLines(errors: readonly CycleInfraError[]): Line[] {
+export function infraLines(errors: readonly CycleInfraError[]): Line[] {
   if (errors.length === 0) return [];
   const first = errors[0];
   return [
@@ -619,7 +646,7 @@ function numbersOf(facts: Facts): Array<readonly [string, string]> {
   return rows;
 }
 
-function briefOf(brief: BriefInfo | undefined): MorningReportModel['brief'] {
+export function briefOf(brief: BriefInfo | undefined): MorningReportModel['brief'] {
   const lines = (brief?.text ?? '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '');
   if (lines.length === 0) return undefined;
   const label = brief?.fallback
@@ -709,123 +736,9 @@ export function escapeHtml(value: string): string {
   return value.replaceAll(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 }
 
-function htmlLine(line: Line): string {
+/** A line as HTML: text escaped, code spans in `<code>`. */
+export function htmlLine(line: Line): string {
   return line.map((span) => (typeof span === 'string' ? escapeHtml(span) : `<code>${escapeHtml(span.code)}</code>`)).join('');
 }
 
-const STYLE = `
-:root { color-scheme: light dark; --bg: #f6f7f9; --card: #ffffff; --ink: #1d2330; --muted: #5d6675; --line: #dde1e7;
-  --accent: #2f6fde; --good: #1f8a4c; --warn: #b85c00; --warn-bg: #fff4e5; --code: #eef1f5; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #12151b; --card: #1b2029; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2c3340;
-    --accent: #6ea0ff; --good: #5fd08f; --warn: #ffb35c; --warn-bg: #2a2116; --code: #262d39; }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
-h1 { font-size: 1.6rem; margin: 0 0 4px; }
-h2 { font-size: 1.15rem; margin: 28px 0 10px; }
-h3 { font-size: 1rem; margin: 0 0 6px; }
-.facts, .label, footer { color: var(--muted); }
-.verdict { margin: 16px 0; padding: 14px 18px; border-radius: 10px; background: var(--card); border-left: 6px solid var(--accent);
-  font-size: 1.1rem; font-weight: 600; }
-.cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
-.card ul { margin: 0; padding-left: 20px; }
-.n { color: var(--accent); margin-right: 6px; }
-.wrong { background: var(--warn-bg); border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: 10px;
-  padding: 10px 16px 10px 34px; margin: 0; }
-.ok { color: var(--good); font-weight: 600; }
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
-th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
-th { font-size: 0.85rem; color: var(--muted); }
-.kv { width: auto; min-width: 50%; }
-code { background: var(--code); padding: 1px 5px; border-radius: 4px; font: 0.9em ui-monospace, Consolas, monospace;
-  overflow-wrap: anywhere; }
-blockquote { margin: 0; padding: 10px 16px; background: var(--card); border: 1px dashed var(--line); border-radius: 10px; }
-blockquote p { margin: 2px 0; }
-footer { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 0.9rem; }
-footer p { margin: 4px 0; }
-@media print {
-  :root { --bg: #ffffff; --card: #ffffff; --ink: #000000; --muted: #444444; --line: #bbbbbb; --code: #f0f0f0; --warn-bg: #ffffff; }
-  body { font-size: 11pt; }
-  main { max-width: none; padding: 0; }
-  .card, table, .wrong, blockquote, .verdict { break-inside: avoid; }
-}
-`;
-
-function htmlTable(head: readonly string[], rows: ReadonlyArray<readonly string[]>, className = ''): string {
-  const th = head.map((name) => `<th>${escapeHtml(name)}</th>`).join('');
-  const body = rows.map((row) => `<tr>${row.map((value) => `<td>${value}</td>`).join('')}</tr>`).join('\n');
-  const cls = className === '' ? '' : ` class="${className}"`;
-  return `<div class="scroll"><table${cls}><thead><tr>${th}</tr></thead><tbody>\n${body}\n</tbody></table></div>`;
-}
-
-const HTML_NONE = `<p>${NONE}</p>`;
-
-const HTML_SECTIONS: Record<SectionId, (model: MorningReportModel) => string> = {
-  needsYou: (model) => {
-    if (model.needsYou.length === 0) return HTML_NONE;
-    const cards = model.needsYou.map((item, index) => {
-      const steps = item.steps.map((step) => `<li>${htmlLine(step)}</li>`).join('');
-      return `<li class="card"><h3><span class="n">${index + 1}.</span>${htmlLine(item.title)}</h3><ul>${steps}</ul></li>`;
-    });
-    return `<ol class="cards">\n${cards.join('\n')}\n</ol>`;
-  },
-  wentWrong: (model) =>
-    model.wentWrong.length === 0
-      ? `<p class="ok">${NOTHING_WENT_WRONG}</p>`
-      : `<ul class="wrong">\n${model.wentWrong.map((line) => `<li>${htmlLine(line)}</li>`).join('\n')}\n</ul>`,
-  flaky: (model) =>
-    model.flaky.length === 0
-      ? HTML_NONE
-      : htmlTable(
-          ['Test', 'Flake rate (fails/runs)', 'Cause', 'Diagnosed by (model / rules)', 'Fix branch', 'Result'],
-          model.flaky.map((row) => [
-            htmlLine([{ code: row.test }]),
-            escapeHtml(row.rate),
-            escapeHtml(row.cause),
-            escapeHtml(row.diagnosedBy),
-            row.branch ? htmlLine([{ code: row.branch }]) : '-',
-            escapeHtml(row.result),
-          ]),
-        ),
-  numbers: (model) =>
-    htmlTable(
-      ['What', 'Count'],
-      model.numbers.map(([key, value]) => [escapeHtml(key), escapeHtml(value)]),
-      'kv',
-    ),
-  brief: (model) =>
-    model.brief
-      ? `<p class="label"><em>${escapeHtml(model.brief.label)}</em></p>\n<blockquote>${model.brief.lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}</blockquote>`
-      : HTML_NONE,
-};
-
-/** The morning report as one self-contained HTML page: inline CSS, no scripts, no external URLs, every value escaped. */
-export function renderReportHtml(model: MorningReportModel): string {
-  const sections = SECTIONS.map(
-    (section) => `<section id="${section.id}">\n<h2>${escapeHtml(section.title)}</h2>\n${HTML_SECTIONS[section.id](model)}\n</section>`,
-  );
-  return [
-    '<!doctype html>',
-    '<html lang="en">',
-    '<head>',
-    '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    `<title>${escapeHtml(model.heading)}</title>`,
-    `<style>${STYLE}</style>`,
-    '</head>',
-    '<body>',
-    '<main>',
-    `<header>\n<h1>${escapeHtml(model.heading)}</h1>\n<p class="facts">${escapeHtml(model.facts)}</p>\n</header>`,
-    `<p class="verdict">${escapeHtml(model.verdict)}</p>`,
-    ...sections,
-    `<footer>\n${model.signOff.map((line) => `<p>${htmlLine(line)}</p>`).join('\n')}\n</footer>`,
-    '</main>',
-    '</body>',
-    '</html>',
-    '',
-  ].join('\n');
-}
+/** The page itself (the night shift handover) is built by `renderReportHtml` in `handover-html.ts`. */

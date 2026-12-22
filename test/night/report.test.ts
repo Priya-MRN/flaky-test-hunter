@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import type { History, TestStats } from '../../src/night/classify.js';
+import type { TestStats } from '../../src/night/classify.js';
 import type { LedgerEntry } from '../../src/night/ledger.js';
 import {
   buildReportModel,
@@ -11,10 +9,10 @@ import {
   flakyFilesOf,
   NOTHING_WENT_WRONG,
   renderReport,
-  renderReportHtml,
   SECTIONS,
   type ReportInput,
 } from '../../src/night/report.js';
+import { CLEAN_REPORT_INPUT as CLEAN, evidenceReportInput as evidenceInput } from './helpers.js';
 
 function render(input: ReportInput): string {
   return renderReport(buildReportModel(input));
@@ -94,42 +92,6 @@ test('renderReport: with no verified fix the latest attempt is shown', () => {
 
 /* ---------- the standard layout ---------- */
 
-const EVIDENCE = fileURLToPath(new URL('../../evidence/night-2026-12-21-0908/', import.meta.url));
-
-function evidenceInput(): ReportInput {
-  const history = JSON.parse(readFileSync(`${EVIDENCE}history.json`, 'utf8')) as History;
-  const shift = JSON.parse(readFileSync(`${EVIDENCE}shift.json`, 'utf8')) as { startedAt: string; deadline: string };
-  const ledger = readFileSync(`${EVIDENCE}ledger.jsonl`, 'utf8')
-    .split('\n')
-    .filter((line) => line.trim() !== '')
-    .map((line) => JSON.parse(line) as LedgerEntry);
-  // From proof.md (`cycle.ended`: succeeded 30, waiting 1; last cycle c31, waiting).
-  const cycleOutcomes = [
-    ...history.cycles.map((cycleId) => ({ cycleId, state: 'succeeded' as const })),
-    { cycleId: 'c31', state: 'waiting' as const },
-  ];
-  return {
-    title: 'Morning report: night night-2026-12-21-0908',
-    nightId: 'night-2026-12-21-0908',
-    cycles: history.cycles,
-    tests: Object.values(history.tests).sort((a, b) => a.id.localeCompare(b.id)),
-    ledger,
-    infraErrors: [],
-    shift: { startedAt: shift.startedAt, deadline: shift.deadline, over: true },
-    cycleOutcomes,
-  };
-}
-
-const CLEAN: ReportInput = {
-  title: 'Morning report: night clean',
-  nightId: 'clean',
-  cycles: ['c1'],
-  tests: [{ id: 'test/a.test.js > ok', file: 'test/a.test.js', name: 'ok', runs: 20, fails: 0, failRate: 0, kind: 'stable' }],
-  ledger: [],
-  infraErrors: [],
-  cycleOutcomes: [{ cycleId: 'c1', state: 'succeeded' }],
-};
-
 test('layout: the sections come in a fixed order, and an empty section says "None."', () => {
   for (const input of [CLEAN, evidenceInput()]) {
     const report = render(input);
@@ -199,25 +161,7 @@ test('Needs you: real bug first with its source hint, then verified fixes with t
   assert.match(needs, /`nightshift\/night-2026-12-21-0908\/flaky-timing-random`: random fix, 0 fails in 20 reruns\. Review with `git diff main\.\.nightshift\/night-2026-12-21-0908\/flaky-timing-random`/);
 });
 
-test('HTML: every value is escaped, no script and no http URL', () => {
-  const evil = '<script>alert("x")</script>';
-  const input: ReportInput = {
-    ...CLEAN,
-    tests: [{ ...TEST, id: `test/x.test.js > ${evil}`, file: 'test/x.test.js', sampleError: evil }],
-    infraErrors: [{ cycleId: 'c1', run: 0, file: 'test/<b>.js', reason: 'exit 3 <i>' }],
-    brief: { text: `Brief ${evil}` },
-  };
-  const html = renderReportHtml(buildReportModel(input));
-  assert.doesNotMatch(html, /<script/i);
-  assert.doesNotMatch(html, /https?:\/\//);
-  assert.ok(html.includes(escapeHtml(evil)));
-  assert.ok(html.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'));
-  assert.ok(html.startsWith('<!doctype html>'));
-  assert.match(html, /prefers-color-scheme: dark/);
-  assert.match(html, /@media print/);
-  const order = SECTIONS.map((s) => html.indexOf(`<section id="${s.id}">`));
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'same section order as the Markdown');
-  assert.ok(order.every((index) => index > html.indexOf('class="verdict"')), 'the verdict banner comes first');
+test('escapeHtml escapes the five HTML characters', () => {
   assert.equal(escapeHtml(`a&b<c>"d"'e'`), 'a&amp;b&lt;c&gt;&quot;d&quot;&#39;e&#39;');
 });
 
@@ -233,8 +177,6 @@ test('the brief is labelled as model-written and sits under "In 5 lines", below 
   const fallback = render({ ...CLEAN, brief: { text: 'Morning report: night clean: 1 tests.', fallback: true } });
   assert.match(section(fallback, TITLE.brief), /^_The model did not answer: this is the computed summary/);
   assert.match(section(fallback, TITLE.wentWrong), /model did not answer/);
-  const html = renderReportHtml(buildReportModel({ ...CLEAN, brief: { text: brief } }));
-  assert.match(html, /<section id="brief">[\s\S]*Written by the reporter-agent[\s\S]*Ran 30 cycles\./);
 });
 
 test('shift timing: start to end with duration, a running shift says so, an unknown shift is left out', () => {

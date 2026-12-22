@@ -3,12 +3,15 @@ import path from 'node:path';
 import { emptyHistory, type History } from './classify.js';
 import type { TriageAgreement } from './diagnosis.js';
 import { atomicWriteFile, atomicWriteJson, readJsonOr } from './fsx.js';
+import { PROJECT_ROOT } from '../sandbox.js';
+import { renderReportHtml } from './handover-html.js';
+import type { HandoverSources, PlugTest, ShiftEvent } from './handover.js';
 import { Ledger } from './ledger.js';
 import { runDirFiles, type RunDirFiles } from './paths.js';
+import { readQualityGate } from './quality-gate.js';
 import {
   buildReportModel,
   renderReport,
-  renderReportHtml,
   type BriefInfo,
   type CycleAgreement,
   type CycleInfraError,
@@ -30,6 +33,8 @@ export interface MorningOptions {
   readonly now?: Date;
   /** The cycle writing this report: unfinished, but running rather than waiting (ignored once the shift is over). */
   readonly inProgressCycle?: string;
+  /** Where `evidence/<night>/SHA256SUMS` is looked for. Default: `<project>/evidence`. */
+  readonly evidenceDir?: string;
 }
 
 const CYCLE_DIR_RE = /^c\d+$/;
@@ -138,12 +143,58 @@ export function nightReportInput(runDir: string, options: MorningOptions = {}): 
   };
 }
 
+/** The driver's own lines of `shift.log.jsonl` (Omega's events are skipped unparsed); [] without a log. */
+export function readShiftEvents(file: string): ShiftEvent[] {
+  if (!existsSync(file)) return [];
+  const wanted = /"kind":"(?:shift\.|cycle\.|heartbeat"|resumed")/;
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => wanted.test(line))
+    .flatMap((line) => {
+      try {
+        const event = JSON.parse(line) as Partial<ShiftEvent>;
+        return typeof event.kind === 'string' && typeof event.timestamp === 'string' ? [event as ShiftEvent] : [];
+      } catch {
+        return [];
+      }
+    });
+}
+
+const PLUG_DIR_RE = /^plug-[A-Za-z0-9-]+$/;
+
+/** The newest `<runs>/plug-*\/plug-test-result.md`: whether it says "Overall: PASS", and its resume superstep. */
+export function latestPlugTest(runsDir: string): PlugTest | undefined {
+  if (!existsSync(runsDir)) return undefined;
+  const dirs = readdirSync(runsDir).filter((name) => PLUG_DIR_RE.test(name)).sort().reverse();
+  for (const nightId of dirs) {
+    const file = path.join(runsDir, nightId, 'plug-test-result.md');
+    if (!existsSync(file)) continue;
+    const text = readFileSync(file, 'utf8');
+    const superstep = /resumed at superstep (\d+)/.exec(text);
+    return { nightId, passed: /^Overall: PASS$/m.test(text), ...(superstep ? { superstep: Number(superstep[1]) } : {}) };
+  }
+  return undefined;
+}
+
+/** What the HTML handover reads beyond the report input. Reads only. */
+export function handoverSources(runDir: string, options: MorningOptions = {}): HandoverSources {
+  const nightId = path.basename(runDir);
+  const evidenceDir = options.evidenceDir ?? path.join(PROJECT_ROOT, 'evidence');
+  const qualityGate = readQualityGate(runDir);
+  const plugTest = latestPlugTest(path.dirname(runDir));
+  return {
+    events: readShiftEvents(path.join(runDir, 'shift.log.jsonl')),
+    ...(qualityGate ? { qualityGate } : {}),
+    ...(plugTest ? { plugTest } : {}),
+    evidenceChecksums: existsSync(path.join(evidenceDir, nightId, 'SHA256SUMS')),
+  };
+}
+
 /** Rebuilds `morning-report.md` and `morning-report.html` from the run folder. Returns the input it used. */
 export function writeMorningReport(runDir: string, options: MorningOptions = {}): ReportInput {
   const files = runDirFiles(runDir);
   const input = nightReportInput(runDir, options);
-  const model = buildReportModel(input);
-  atomicWriteFile(files.morningReport, renderReport(model));
-  atomicWriteFile(files.morningReportHtml, renderReportHtml(model));
+  atomicWriteFile(files.morningReport, renderReport(buildReportModel(input)));
+  atomicWriteFile(files.morningReportHtml, renderReportHtml(input, handoverSources(runDir, options)));
   return input;
 }

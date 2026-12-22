@@ -13,6 +13,7 @@
     "cycle": "tsx src/night/cycle.ts",
     "shift": "tsx src/night/shift.ts",
     "report": "tsx src/night/report-cli.ts",
+    "sonar:status": "tsx src/night/quality-gate.ts",
     "plug-test": "tsx scripts/pull-the-plug.ts",
     "workflow:export": "tsx scripts/export-workflow.ts",
     "eval:agent": "tsx scripts/eval-agent.ts",

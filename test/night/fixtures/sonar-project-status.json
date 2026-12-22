@@ -1,0 +1,12 @@
+{
+  "projectStatus": {
+    "status": "OK",
+    "conditions": [
+      { "status": "OK", "metricKey": "new_reliability_rating", "comparator": "GT", "errorThreshold": "1", "actualValue": "1" },
+      { "status": "OK", "metricKey": "new_security_rating", "comparator": "GT", "errorThreshold": "1", "actualValue": "1" },
+      { "status": "OK", "metricKey": "new_duplicated_lines_density", "comparator": "GT", "errorThreshold": "3", "actualValue": "0.0" }
+    ],
+    "ignoredConditions": false,
+    "caycStatus": "compliant"
+  }
+}
