@@ -5,6 +5,28 @@
  * re-serialised, so key order, spacing and line endings stay exactly as the shift wrote them.
  */
 
+import path from 'node:path';
+
+/**
+ * True when `child` is strictly inside `parent`: `path.relative(parent, child)` is non-empty, not absolute (another
+ * drive on Windows) and does not start with a `..` segment.
+ */
+export function isPathInside(parent: string, child: string): boolean {
+  const relative = path.relative(parent, child);
+  if (relative === '' || path.isAbsolute(relative)) return false;
+  return relative.split(/[\\/]/)[0] !== '..';
+}
+
+/** Resolves `child` and returns it if it is strictly inside `parent`; throws otherwise. */
+export function confinePath(parent: string, child: string, label: string): string {
+  const resolvedParent = path.resolve(parent);
+  const resolvedChild = path.resolve(resolvedParent, child);
+  if (!isPathInside(resolvedParent, resolvedChild)) {
+    throw new Error(`${label} ${resolvedChild} is not inside ${resolvedParent}`);
+  }
+  return resolvedChild;
+}
+
 /** Event kinds kept in `shift-events.jsonl`. */
 export function isProofKind(kind: string | undefined): boolean {
   if (kind === undefined) return false;
