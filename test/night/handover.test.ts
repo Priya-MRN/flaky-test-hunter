@@ -77,16 +77,35 @@ test('handover 0908: the numbers, the cell bar, 31 cells per lane, no interrupti
   assert.match(html, /6,000 runs/);
   assert.match(html, /5 × 0\/20/);
   assert.match(html, /<span style="left:0%">03:38<\/span>[\s\S]*<span style="left:100%">09:53 UTC<\/span>/);
+
+  // The completion bar is the share of cycles that finished: 30 of 31.
+  assert.match(html, /<div class="meter" role="img" aria-label="30 of 31 cycles finished"><i style="width:96\.8%"><\/i><\/div>/);
+  assert.deepEqual(model.cards.map((card) => card.badge), ['Fixed', 'Needs you', 'Done', 'Unverified']);
+  assert.match(html, /<span class="pill tone-ok">Fixed<\/span><\/span><b class="cval tone-ok">3<\/b><span class="ctitle">Flaky tests fixed<\/span>/);
+});
+
+test('handover 0908: Overnight activity lists the start and the handover, in order, from the shift times', () => {
+  const model = buildHandover(evidenceReportInput(), { events: evidenceShiftEvents() });
+  assert.deepEqual(
+    model.activity.map((item) => `${item.time} ${item.title}`),
+    ['03:38 Shift started', '09:53 Handover'],
+  );
+  assert.equal(model.activity[0].detail, 'The crew ran 31 cycles, one about every 12 minutes.');
+  const activity = between(evidenceHtml(), '<section class="activity">', '</section>');
+  assert.match(activity, /<h2>Overnight activity<\/h2>/);
+  assert.match(activity, /<b class="n tone-muted">1<\/b><div><p class="ev"><span class="mono">03:38<\/span> · Shift started<\/p>/);
+  assert.match(activity, /<b class="n tone-ok">2<\/b><div><p class="ev"><span class="mono">09:53<\/span> · Handover<\/p>/);
 });
 
 test('handover 0908: Needs you names the bug, the branches to merge and the spare ones; Not proven names the misjudged tests', () => {
   const html = evidenceHtml();
   const needs = between(html, '<aside class="needs">', '</aside>');
-  assert.match(needs, /<h2>3 things for you<\/h2>/);
+  assert.match(needs, /<h2>Your attention required<\/h2><span class="pill tone-need">3 pending<\/span>/);
+  assert.equal(needs.match(/<details class="need">/g)?.length, 3);
   assert.match(needs, /Fix the real bug at <code>src\/cart\.js:19<\/code>/);
   assert.match(needs, /Review and merge 3 fix branches/);
   assert.match(needs, /Delete 2 spare branches/);
-  assert.match(needs, /<summary>See the details<\/summary>/);
+  assert.match(needs, /<span class="nsub">See the details<\/span>/);
   for (const spare of ['flaky-timing-random', 'flaky-shared-state-random']) assert.ok(needs.includes(`git branch -D nightshift/${NIGHT}/${spare}`), spare);
   assert.doesNotMatch(html, /class="clear"/);
 
@@ -133,17 +152,26 @@ test('handover: a resumed shift shows the coral chip, the dashed line and 1 stop
   assert.match(html, /<div class="marks" aria-hidden="true"><span><\/span><span class="track"><i style="left:66\.67%"><\/i>/);
   assert.match(html, /<div class="num tone-stop"><b>1<\/b><span>stops/);
   assert.doesNotMatch(html, /No interruptions/);
+  // The stop and the restart are two lines of the activity list, between the start and the handover.
+  assert.deepEqual(
+    model.activity.map((item) => `${item.time} ${item.title} (${item.tone})`),
+    ['01:00 Shift started (muted)', '01:13 Interrupted (stop)', '01:40 Recovered (ok)', '02:00 Handover (ok)'],
+  );
+  assert.equal(model.activity[2].detail, 'Resumed by itself at step 5 of 6.');
+  assert.match(html, /<b class="n tone-stop">2<\/b><div><p class="ev"><span class="mono">01:13<\/span> · Interrupted<\/p>/);
+  assert.match(html, /<span class="mono">01:40<\/span> · Recovered<\/p><p class="evd">Resumed by itself at step 5 of 6\.<\/p>/);
 });
 
 test('handover: the quality gate shows "not checked" without a file and "Passed" with status OK', () => {
   const without = renderReportHtml(CLEAN_REPORT_INPUT);
   assert.match(between(without, '<section class="trust">', '</section>'), /SonarQube gate<\/span><b class="tone-need">not checked<\/b>/);
-  assert.match(without, /SonarQube quality gate<\/span><b class="cval tone-need">not checked<\/b>/);
-  assert.doesNotMatch(without, /Passed/);
+  assert.match(without, /<span class="pill tone-need">Unverified<\/span><\/span><b class="cval tone-need">not checked<\/b><span class="ctitle">SonarQube quality gate<\/span>/);
+  assert.doesNotMatch(without, /Passed|Verified/);
 
   const passed = renderReportHtml(CLEAN_REPORT_INPUT, { qualityGate: { status: 'OK', checkedAt: '2026-12-21T10:00:00.000Z' } });
   assert.match(passed, /SonarQube gate<\/span><b class="tone-ok">Passed<\/b>/);
   assert.match(passed, /Checked 2026-12-21T10:00:00\.000Z\./);
+  assert.match(passed, /<span class="pill tone-ok">Verified<\/span><\/span><b class="cval tone-ok">Passed<\/b>/);
 });
 
 test('quality gate: the SonarQube answer is parsed from a fixture, saved and read back', (t) => {
@@ -161,8 +189,11 @@ test('quality gate: the SonarQube answer is parsed from a fixture, saved and rea
 
 test('handover: nothing to do shows the "All clear" block and no amber block', () => {
   const html = renderReportHtml(CLEAN_REPORT_INPUT);
-  assert.match(html, /<aside class="clear"><h2>All clear\.<\/h2><p>Nothing waits for you\.<\/p><\/aside>/);
+  assert.match(html, /<aside class="clear"><div class="sec-head"><h2>All clear\.<\/h2><span class="pill tone-ok">0 pending<\/span><\/div><p>Nothing waits for you\.<\/p><\/aside>/);
   assert.doesNotMatch(html, /class="needs"/);
+  // No shift times: there is no activity to list, so the section is left out (never an invented start).
+  assert.doesNotMatch(html, /class="activity"|Overnight activity/);
+  assert.match(html, /<div class="meter" role="img" aria-label="1 of 1 cycle finished"><i style="width:100%"><\/i><\/div>/);
   assert.match(html, /<div class="num tone-need"><b>0<\/b>/);
   // No shift log: the stops are unknown, so they are not shown (never a default 0).
   assert.doesNotMatch(html, /<span>stops<\/span>|No stops/);
@@ -172,6 +203,8 @@ test('handover: nothing to do shows the "All clear" block and no amber block', (
 test('handover: phone and print CSS, and every card and lane is a <details>', () => {
   const html = evidenceHtml();
   assert.match(html, /@media \(max-width: 759px\)/);
+  assert.match(html, /main \{ max-width: 880px;/, 'one narrow column on every screen');
+  assert.match(html, /\.cards \.grid \{ display: grid; grid-template-columns: 1fr 1fr;/, 'cards stay two across on a phone');
   assert.match(html, /@media print \{[\s\S]*print-color-adjust: exact[\s\S]*details > \*:not\(summary\) \{ display: block; \}/);
   assert.match(html, /summary:focus-visible[^{]*\{ outline: 3px solid #5B9BFF/);
   assert.equal(lanes(html).length, 6);

@@ -124,6 +124,8 @@ export interface Card {
   readonly title: string;
   readonly value: string;
   readonly tone: Tone;
+  /** The short word in the card's corner ("Fixed", "Needs you"). */
+  readonly badge: string;
   readonly what: readonly Line[];
   readonly who: string;
   readonly link: Link;
@@ -144,6 +146,15 @@ export interface TestCells {
   readonly caption: string;
 }
 
+/** One line of the "Overnight activity" list: a real moment of the shift, from `shift.json` and the shift log. */
+export interface Activity {
+  /** "03:38", UTC. */
+  readonly time: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly tone: Tone;
+}
+
 export interface HandoverModel {
   readonly nightId?: string;
   /** "Mon 21 Dec · 03:38 – 09:53 UTC · 6 h 15 m"; absent without shift times. */
@@ -156,6 +167,8 @@ export interface HandoverModel {
   readonly waiting: number;
   readonly tests: TestCells;
   readonly needs: readonly NeedsItem[];
+  /** Start, every stop and restart, and the end; empty without a shift start time. */
+  readonly activity: readonly Activity[];
   readonly timeline: Timeline;
   readonly cards: readonly Card[];
   readonly trust: readonly TrustRow[];
@@ -191,6 +204,8 @@ interface Window {
   readonly start?: Date;
   readonly end?: Date;
   readonly running: boolean;
+  /** True when the end is a recorded shift end, not just the last log line. */
+  readonly finished: boolean;
 }
 
 function windowOf(input: ReportInput, events: readonly ShiftEvent[]): Window {
@@ -200,7 +215,7 @@ function windowOf(input: ReportInput, events: readonly ShiftEvent[]): Window {
   const ended = timeOf(shift?.endedAt) ?? eventTime(done);
   const running = shift !== undefined && !shift.over && ended === undefined;
   const end = ended ?? (running ? timeOf(shift?.now) : eventTime(events.at(-1)));
-  return { start, end: start && end && end > start ? end : undefined, running };
+  return { start, end: start && end && end > start ? end : undefined, running, finished: ended !== undefined || shift?.over === true };
 }
 
 function whenOf(window: Window): string | undefined {
@@ -420,6 +435,24 @@ function chipsOf(events: readonly ShiftEvent[], restarts: readonly Restart[]): C
   });
 }
 
+/** The night as a short list of moments: the start, each stop and restart, and the end. */
+function activityOf(window: Window, restarts: readonly Restart[], cycles: number, everyMinutes: number | undefined): Activity[] {
+  const { start, end } = window;
+  if (!start) return [];
+  const every = everyMinutes === undefined ? '' : `, one about every ${plural(everyMinutes, 'minute')}`;
+  const items: Activity[] = [{ time: hhmm(start), title: 'Shift started', detail: `The crew ran ${plural(cycles, 'cycle')}${every}.`, tone: 'muted' }];
+  for (const restart of restarts) {
+    if (restart.stopped) items.push({ time: hhmm(restart.stopped), title: 'Interrupted', detail: 'The shift driver stopped. This is its last log line before the stop.', tone: 'stop' });
+    const step = restart.step === undefined ? 'The shift driver started again.' : `Resumed by itself at step ${restart.step} of ${LANES.length}.`;
+    items.push({ time: hhmm(restart.resumed), title: 'Recovered', detail: step, tone: 'ok' });
+  }
+  if (!end) return items;
+  if (window.running) items.push({ time: hhmm(end), title: 'Still running', detail: 'This report was written during the shift.', tone: 'need' });
+  else if (window.finished) items.push({ time: hhmm(end), title: 'Handover', detail: 'The shift ended and this report was written.', tone: 'ok' });
+  else items.push({ time: hhmm(end), title: 'Last activity', detail: 'The last line of the shift log.', tone: 'muted' });
+  return items;
+}
+
 function countBy<T extends string>(values: Iterable<T>, value: T): number {
   return [...values].filter((item) => item === value).length;
 }
@@ -505,6 +538,13 @@ function gateValue(gate: QualityGate | undefined): { value: string; tone: Tone }
   return { value: gate.status, tone: 'need' };
 }
 
+const GATE_BADGES: Record<Tone, string> = { ok: 'Verified', stop: 'Failing', need: 'Unverified', muted: 'Unverified' };
+
+function flakyBadge(fixed: number, flaky: number): string {
+  if (flaky === 0) return 'None found';
+  return fixed === flaky ? 'Fixed' : `${fixed} of ${flaky}`;
+}
+
 function cardsOf(facts: Facts, found: Branches, sources: HandoverSources, links: HandoverModel['links']): Card[] {
   const { input } = facts;
   const fixed = facts.flaky.filter(isFixed).length;
@@ -518,6 +558,7 @@ function cardsOf(facts: Facts, found: Branches, sources: HandoverSources, links:
       title: 'Flaky tests fixed',
       value: String(fixed),
       tone: 'ok',
+      badge: flakyBadge(fixed, facts.flaky.length),
       what: facts.flaky.map((entry) => {
         const kept = keptByFile.get(entry.test.file);
         const rate = ` · flaky ${percent(entry.test.failRate)} (${entry.test.fails}/${entry.test.runs}) · `;
@@ -532,6 +573,7 @@ function cardsOf(facts: Facts, found: Branches, sources: HandoverSources, links:
       title: 'Real bugs found',
       value: String(facts.broken.length),
       tone: facts.broken.length > 0 ? 'stop' : 'ok',
+      badge: facts.broken.length > 0 ? 'Needs you' : 'None',
       what: facts.broken.map((entry) => {
         const hint = bugHintOf(entry);
         return [{ code: entry.test.id }, ': ', { code: assertionOf(entry.test.sampleError) }, ...(hint ? [' · look at ', { code: hint.location }] : [])];
@@ -545,6 +587,7 @@ function cardsOf(facts: Facts, found: Branches, sources: HandoverSources, links:
       title: 'Test runs',
       value: number(totalRuns(input.tests)),
       tone: 'muted',
+      badge: 'Done',
       what: [[`${input.tests.length} tests over ${plural(allCycles(input).length, 'cycle')}: ${kind('stable')} stable, ${kind('flaky')} flaky, ${kind('broken')} broken.`]],
       who: 'rerunner, in a disposable copy of the suite.',
       link: proofLink,
@@ -555,6 +598,7 @@ function cardsOf(facts: Facts, found: Branches, sources: HandoverSources, links:
       title: 'SonarQube quality gate',
       value: gate.value,
       tone: gate.tone,
+      badge: GATE_BADGES[gate.tone],
       what: [['The SonarQube Cloud quality gate of the main branch.']],
       who: 'SonarQube Cloud; read by npm run sonar:status.',
       link: links.sonar,
@@ -649,6 +693,7 @@ export function buildHandover(input: ReportInput, sources: HandoverSources = {})
   };
   const when = whenOf(window);
   const brief = briefOf(input.brief);
+  const timeline = timelineOf(facts, events, window, restarts);
   return {
     ...(input.nightId ? { nightId: input.nightId } : {}),
     ...(when ? { when } : {}),
@@ -659,7 +704,8 @@ export function buildHandover(input: ReportInput, sources: HandoverSources = {})
     waiting: needs.length,
     tests: testCellsOf(facts),
     needs,
-    timeline: timelineOf(facts, events, window, restarts),
+    activity: activityOf(window, restarts, timeline.cycles, timeline.everyMinutes),
+    timeline,
     cards: cardsOf(facts, found, sources, links),
     trust: trustOf(facts, events, sources, input.nightId),
     notProven: notProvenOf(facts, found),

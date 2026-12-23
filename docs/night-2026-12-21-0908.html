@@ -6,188 +6,218 @@
 <title>Night shift handover · night-2026-12-21-0908</title>
 <style>
 * { box-sizing: border-box; }
-html { background: #0A1230; }
-body { margin: 0; background: #0A1230; color: #FFFFFF; font: 15px/1.45 "Instrument Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 1480px; margin: 0 auto; padding: 18px 32px 28px; display: flex; flex-direction: column; gap: 22px; }
+html { background: #F5F6F8; }
+body { margin: 0; background: #F5F6F8; color: #0F172A; font: 15px/1.45 "Instrument Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 880px; margin: 0 auto; padding: 20px 16px 28px; display: flex; flex-direction: column; gap: 12px; }
 h1, h2, h3, p { margin: 0; }
+h2 { font-size: 17px; line-height: 1.3; font-weight: 700; }
 code, .mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
 code { font-size: 0.86em; overflow-wrap: anywhere; }
 a { color: #1F4FC4; }
+svg { flex: none; }
 summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary:focus-visible, a:focus-visible { outline: 3px solid #5B9BFF; outline-offset: 2px; border-radius: 6px; }
 .narrow { display: none; }
-.muted { color: #B4C2E2; }
-.tone-ok { color: #3DD6B0; }
-.tone-stop { color: #FF8674; }
-.tone-need { color: #FFB938; }
-.tone-muted { color: #D3DDF3; }
+.muted { color: #5B6475; font-size: 13px; }
+.tone-ok { color: #0B6E4F; }
+.tone-stop { color: #AE2E24; }
+.tone-need { color: #8A5200; }
+.tone-muted { color: #0F172A; }
+.pill, .chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px; font-size: 12px; line-height: 1.5; font-weight: 700; }
+.pill.tone-ok, .chip.tone-ok { background: #DDF5E7; }
+.pill.tone-need, .chip.tone-need { background: #FFEFD2; }
+.pill.tone-stop, .chip.tone-stop { background: #FDE3DD; }
+.pill.tone-muted, .chip.tone-muted { background: #EEF1F5; color: #46557A; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
 
-.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: #D3DDF3; }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #FFFFFF; }
-.top .when { font-size: 13px; }
-.top .night { margin-left: auto; font-size: 13px; color: #B4C2E2; }
-
-.hero { display: flex; flex-wrap: wrap; gap: 22px; align-items: stretch; }
-.hello { flex: 1 1 360px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
-.status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-h1 { font-size: 54px; line-height: 1.05; font-weight: 700; letter-spacing: -0.01em; }
-.summary { color: #D3DDF3; font-size: 17px; max-width: 46ch; }
-.result { flex: 1 1 380px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
-.nums { display: flex; gap: 26px; align-items: flex-end; flex-wrap: wrap; }
-.num b { display: block; font-size: 48px; line-height: 1; font-weight: 700; }
-.num.big b { font-size: 72px; }
-.num span { color: #B4C2E2; font-size: 13px; }
-.cellbar { display: flex; gap: 9px; flex-wrap: wrap; }
+.hero { background: #0F1B33; color: #FFFFFF; border-radius: 14px; padding: 18px 22px 20px; display: flex; flex-direction: column; gap: 8px; }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.brand svg { color: #7FE3C0; }
+.status { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; background: rgba(255, 255, 255, 0.08); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.hero .tone-ok { color: #4ADE9F; }
+.hero .tone-stop { color: #FF9B8A; }
+.hero .tone-need { color: #FBBF5A; }
+.hero .tone-muted { color: #D3DDF3; }
+h1 { font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; margin-top: 6px; }
+.summary { color: #D3DDF3; }
+.meta { display: flex; gap: 2px 14px; flex-wrap: wrap; color: #9FB0CF; font-size: 12px; }
+.nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin-top: 8px; }
+.num b { display: block; font-size: 30px; line-height: 1.15; font-weight: 700; }
+.num span { color: #B9C4D9; font-size: 13px; }
+.meter { height: 8px; border-radius: 999px; background: #26365A; overflow: hidden; margin-top: 6px; }
+.meter i { display: block; height: 100%; border-radius: 999px; background: #4ADE9F; }
+.meter-cap { display: flex; justify-content: space-between; gap: 12px; color: #B9C4D9; font-size: 13px; }
+.meter-cap b { color: #FFFFFF; font-size: 12px; }
+.cellbar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .cellbar .grp { display: flex; gap: 3px; }
-.cellbar i { width: 16px; height: 22px; border-radius: 3px; display: block; }
+.cellbar i { width: 12px; height: 12px; border-radius: 3px; display: block; }
 .c-stable { background: #4A5A86; }
-.c-fixed { background: #3DD6B0; }
-.c-unfixed { background: #FFB938; }
-.c-bug { background: #FF8674; }
-.caption { font-size: 13px; color: #B4C2E2; }
-.needs { flex: 1 1 340px; background: #FFB938; color: #0E1737; border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
-.needs h2 { font-size: 22px; }
-.needs ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-weight: 600; }
-.needs code { font-weight: 600; }
-.needs details { margin-top: 2px; }
-.needs summary { display: inline-block; background: #0E1737; color: #FFFFFF; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
-.needs ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
-.clear { flex: 1 1 340px; background: #15224F; border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
-.clear h2 { font-size: 22px; color: #3DD6B0; }
+.c-fixed { background: #4ADE9F; }
+.c-unfixed { background: #FBBF5A; }
+.c-bug { background: #FF9B8A; }
+.caption { color: #9FB0CF; font-size: 12px; }
 
-.timeline { --cols: 220px 1fr 150px; background: #0E1A40; background-image: linear-gradient(90deg, #0E1A40 0.00% 14.29%, #111E49 14.29% 28.57%, #142352 28.57% 42.86%, #17295C 42.86% 57.14%, #1B3066 57.14% 71.43%, #203872 71.43% 85.71%, #26427E 85.71% 100.00%); border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
-.tl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-.tl-head h2 { font-size: 20px; }
-.chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
-.chip { border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; border: 1px solid currentColor; }
+.cards .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.card[open] { grid-column: 1 / -1; border-color: #B9CCF5; }
+.card summary { display: flex; flex-direction: column; gap: 2px; }
+.chead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cval { font-size: 28px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
+.ctitle { font-weight: 600; }
+.card .more { color: #1F4FC4; font-size: 12px; font-weight: 600; margin-top: 2px; }
+.card dl { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #E3E7ED; display: grid; grid-template-columns: 70px 1fr; gap: 6px 10px; font-size: 14px; }
+.card dt { color: #5B6475; font-weight: 600; }
+.card dd { margin: 0; min-width: 0; }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+.activity, .timeline, .trust, .clear { background: #FFFFFF; border: 1px solid #E3E7ED; border-radius: 14px; padding: 16px 18px; }
+.events { list-style: none; margin: 12px 0 0; padding: 0; }
+.events li { position: relative; display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; padding-bottom: 14px; }
+.events li:last-child { padding-bottom: 0; }
+.events li:not(:last-child)::after { content: ""; position: absolute; left: 10px; top: 26px; bottom: 2px; width: 1px; background: #D5DAE3; }
+.events .n { text-align: center; font-weight: 600; }
+.ev { font-weight: 700; }
+.evd { color: #5B6475; font-size: 14px; margin-top: 2px; }
+.tz { margin-top: 10px; }
+
+.needs { background: #FFF9EC; border: 1px solid #F1D9A6; border-radius: 14px; padding: 16px 18px 6px; }
+.need { border-top: 1px solid #F1E3C2; }
+.need:first-of-type { border-top: 0; margin-top: 6px; }
+.need summary { display: grid; grid-template-columns: 22px 1fr 18px; gap: 12px; align-items: center; padding: 10px 0; }
+.ntitle { font-weight: 700; min-width: 0; }
+.nsub { display: block; color: #5B6475; font-size: 13px; font-weight: 400; }
+.go { color: #46557A; transition: transform 0.15s; }
+.need[open] .go { transform: rotate(90deg); }
+.need ul { margin: 0 0 12px 34px; padding-left: 16px; display: grid; gap: 6px; font-size: 13px; }
+.clear { display: flex; flex-direction: column; gap: 4px; }
+.clear p { color: #5B6475; }
+
+.timeline { --cols: 190px 1fr 118px; display: flex; flex-direction: column; gap: 10px; }
+.tl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .lanes { position: relative; display: flex; flex-direction: column; }
-.lane summary { display: grid; grid-template-columns: var(--cols); align-items: center; min-height: 38px; gap: 12px; }
+.lane summary { display: grid; grid-template-columns: var(--cols); align-items: center; min-height: 34px; gap: 12px; }
 .ln { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.sq { color: #B4C2E2; font-weight: 600; min-width: 1.2em; }
+.sq { color: #5B6475; font-weight: 600; min-width: 1.2em; }
 .lname { font-weight: 600; }
 .lane .who { display: none; }
-.bar { position: relative; height: 20px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); }
+.bar { position: relative; height: 16px; border-radius: 4px; background: #F0F2F6; }
 .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
-.s-succeeded { background: #3DD6B0; }
-.s-waiting, .s-running { background: #FFB938; }
-.s-failed { background: #FF8674; }
-.s-unknown { background: #4A5A86; }
-.lres { font-size: 13px; color: #D3DDF3; text-align: right; }
-.ldetail { margin: 2px 0 10px; padding: 10px 14px; background: rgba(10, 18, 48, 0.55); border-radius: 10px; font-size: 14px; color: #D3DDF3; display: grid; gap: 4px; }
+.s-succeeded { background: #2FBF8F; }
+.s-waiting, .s-running { background: #F0A92B; }
+.s-failed { background: #E5604F; }
+.s-unknown { background: #B4BDCC; }
+.lres { font-size: 12px; color: #46557A; text-align: right; }
+.ldetail { margin: 2px 0 10px; padding: 10px 14px; background: #F5F6F8; border-radius: 10px; font-size: 14px; color: #2B3550; display: grid; gap: 4px; }
 .marks { position: absolute; inset: 0; display: grid; grid-template-columns: var(--cols); gap: 12px; pointer-events: none; }
 .track { position: relative; }
-.marks i { position: absolute; top: 0; bottom: 0; border-left: 2px dashed #FF8674; }
-.axis { display: grid; grid-template-columns: var(--cols); gap: 12px; font-size: 12px; color: #B4C2E2; height: 16px; }
+.marks i { position: absolute; top: 0; bottom: 0; border-left: 2px dashed #E5604F; }
+.axis { display: grid; grid-template-columns: var(--cols); gap: 12px; font-size: 11px; color: #5B6475; height: 16px; }
 .axis .track span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .axis .track span:first-child { transform: none; }
 .axis .track span:last-child { transform: translateX(-100%); }
-.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: #D3DDF3; }
+.legend { display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: 13px; color: #46557A; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 
-.bottom { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; align-items: start; }
-.cards .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.card { background: #FFFFFF; color: #0E1737; border-radius: 16px; padding: 16px 18px; border: 2px solid transparent; }
-.card[open] { border-color: #CFE0FF; }
-.card summary { display: flex; flex-direction: column; gap: 4px; }
-.ctitle { color: #46557A; font-weight: 600; }
-.cval { font-size: 40px; line-height: 1.1; font-weight: 700; }
-.card .more { color: #1F4FC4; font-size: 13px; font-weight: 600; }
-.card .tone-ok { color: #0B6E58; }
-.card .tone-stop { color: #AE2E24; }
-.card .tone-need { color: #8A5200; }
-.card .tone-muted { color: #0E1737; }
-.card dl { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #E6EBF5; display: grid; grid-template-columns: 70px 1fr; gap: 6px 10px; font-size: 14px; }
-.card dt { color: #46557A; font-weight: 600; }
-.card dd { margin: 0; }
-.card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.trust { background: #FFFFFF; color: #0E1737; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
-.trust h2 { font-size: 20px; }
+.trust { display: flex; flex-direction: column; gap: 10px; }
 .rows { list-style: none; margin: 0; padding: 0; }
-.rows li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #E6EBF5; }
-.mark { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; color: #FFFFFF; }
-.mark.tone-ok { background: #0B6E58; color: #FFFFFF; }
-.mark.tone-need { background: #FFF4DC; color: #8A5200; }
+.rows li { display: grid; grid-template-columns: 26px minmax(110px, auto) 1fr; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #E3E7ED; }
+.mark { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; }
+.mark.tone-ok { background: #0B6E4F; color: #FFFFFF; }
+.mark.tone-need { background: #FFEFD2; color: #8A5200; }
 .mark.tone-stop { background: #AE2E24; color: #FFFFFF; }
-.rows b { text-align: right; font-weight: 600; }
-.rows b.tone-ok { color: #0B6E58; }
-.rows b.tone-need { color: #8A5200; background: #FFF4DC; border-radius: 6px; padding: 1px 8px; }
-.rows b.tone-stop { color: #AE2E24; }
-.notproven { background: #FFF4DC; border-left: 5px solid #FFB938; border-radius: 10px; padding: 12px 14px; }
+.mark.tone-muted { background: #EEF1F5; color: #46557A; }
+.rows b { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.notproven { background: #FFF9EC; border-left: 4px solid #F0A92B; border-radius: 10px; padding: 12px 14px; }
 .notproven h3 { color: #8A5200; font-size: 15px; margin-bottom: 6px; }
 .notproven ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
 .brief summary { color: #1F4FC4; font-weight: 600; font-size: 14px; }
-.brief p { color: #46557A; font-size: 13px; margin-top: 6px; }
-.brief blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid #E6EBF5; font-size: 14px; }
-footer { color: #B4C2E2; font-size: 13px; border-top: 1px solid #1B3066; padding-top: 12px; }
+.brief p { color: #5B6475; font-size: 13px; margin-top: 6px; }
+.brief blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid #E3E7ED; font-size: 14px; }
+footer { color: #5B6475; font-size: 13px; text-align: center; padding: 8px 4px 0; }
 
 @media (max-width: 759px) {
-  main { padding: 16px; gap: 18px; }
+  main { padding: 12px 10px 22px; gap: 10px; }
   .wide { display: none; }
   .narrow { display: inline; }
-  h2.narrow { display: block; }
-  h1 { font-size: 44px; }
-  .top .night { margin-left: 0; }
-  .hero, .hello, .result { display: flex; flex-direction: column; }
-  .hero > * { flex: 1 1 auto; }
-  .bottom { display: contents; }
-  .hero { order: 1; }
-  .cards { order: 2; }
-  .timeline { order: 3; background: #0E1A40; }
-  .trust { order: 4; }
-  footer { order: 5; }
-  .cards h2 { font-size: 20px; margin-bottom: 10px; }
-  .cards .grid { grid-template-columns: 1fr; gap: 0; background: #FFFFFF; border-radius: 16px; overflow: hidden; }
-  .card { border-radius: 0; border: 0; border-bottom: 1px solid #E6EBF5; }
-  .card[open] { background: #F7F9FD; }
-  .card summary { flex-direction: row; align-items: baseline; justify-content: space-between; }
-  .cval { font-size: 28px; }
-  .tl-head { display: contents; }
-  .tl-head h2 { order: 1; }
+  .hero { padding: 16px 16px 18px; }
+  h1 { font-size: 26px; }
+  .num b { font-size: 26px; }
+  .cards .grid { gap: 10px; }
+  .card { padding: 12px 14px; }
+  .cval { font-size: 24px; }
+  .card dl { grid-template-columns: 1fr; gap: 2px; }
+  .card dd { margin-bottom: 8px; }
+  .activity, .timeline, .trust, .clear, .needs { padding-left: 14px; padding-right: 14px; }
+  .need ul { margin-left: 0; }
   .tl-head .muted, .axis, .legend, .marks, .bar { display: none; }
-  .lanes { order: 2; }
-  .chips { order: 3; margin-left: 0; }
   .lane { position: relative; padding-bottom: 12px; }
-  .lane:not(:last-of-type)::after { content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: #3DD6B0; }
+  .lane:last-of-type { padding-bottom: 0; }
+  .lane:not(:last-of-type)::after { content: ""; position: absolute; left: 13px; top: 30px; bottom: 0; width: 2px; background: #BFEBDB; }
   .lane summary { grid-template-columns: 1fr auto; align-items: start; }
-  .ln { display: grid; grid-template-columns: 32px 1fr; column-gap: 12px; align-items: center; }
-  .sq { grid-row: span 2; width: 32px; height: 32px; border-radius: 8px; background: #3DD6B0; color: #0A1230; display: grid; place-items: center; }
-  .lane .who { display: block; color: #B4C2E2; font-size: 13px; }
-  .lres { padding-top: 6px; }
-  .ldetail { margin-left: 44px; }
+  .ln { display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; align-items: center; }
+  .sq { grid-row: span 2; width: 28px; height: 28px; border-radius: 8px; background: #DDF5E7; color: #0B6E4F; display: grid; place-items: center; }
+  .lane .who { display: block; color: #5B6475; font-size: 13px; }
+  .lres { padding-top: 5px; }
+  .ldetail { margin-left: 40px; }
+  .rows li { grid-template-columns: 26px 1fr; }
+  .rows b { grid-column: 2; text-align: left; }
+}
+
+@media (max-width: 359px) {
+  .cards .grid { grid-template-columns: 1fr; }
 }
 
 @media print {
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html, body { background: #FFFFFF; }
   main { max-width: none; padding: 12px; }
   details > *:not(summary) { display: block; }
   details::details-content { content-visibility: visible; display: contents; }
-  .card, .lane, .trust, .needs, .clear { break-inside: avoid; }
+  .card, .lane, .trust, .needs, .clear, .activity { break-inside: avoid; }
 }
 </style>
 </head>
 <body>
 <main>
-<header class="top"><span class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path d="M4 6h8M4 11h14M4 16h10" stroke="#3DD6B0" stroke-width="3" stroke-linecap="round" fill="none"/></svg>Flaky Test Hunter</span><span class="mono when">Mon 21 Dec · 03:38 – 09:53 UTC · 6 h 15 m</span><span class="mono night">night-2026-12-21-0908</span></header>
 <section class="hero">
-<div class="hello">
+<header class="hero-top">
+<span class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>Night shift</span>
 <p class="status tone-need"><span class="dot"></span>Needs your attention</p>
+</header>
 <h1>Good morning.</h1>
 <p class="summary">All 3 flaky tests are fixed. No stops all night. 1 real bug waits for you.</p>
-</div>
-<div class="result"><div class="nums">
+<p class="meta mono"><span>Flaky Test Hunter</span><span class="when">Mon 21 Dec · 03:38 – 09:53 UTC · 6 h 15 m</span><span class="night">night-2026-12-21-0908</span></p>
+<div class="nums">
 <div class="num big tone-ok"><b>3</b><span>flaky tests fixed</span></div>
 <div class="num tone-ok"><b>0</b><span>stops</span></div>
 <div class="num tone-need"><b>3</b><span>waiting for you</span></div>
-</div><div class="cellbar" role="img" aria-label="10 tests · 6 stable · 3 flaky, fixed · 1 real bug"><span class="grp"><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i></span><span class="grp"><i class="c-fixed"></i><i class="c-fixed"></i><i class="c-fixed"></i></span><span class="grp"><i class="c-bug"></i></span></div><p class="caption mono">10 tests · 6 stable · 3 flaky, fixed · 1 real bug</p></div>
-<aside class="needs"><h2>3 things for you</h2><ol><li>Fix the real bug at <code>src/cart.js:19</code></li><li>Review and merge 3 fix branches</li><li>Delete 2 spare branches</li></ol><details><summary>See the details</summary><ul><li><code>test/broken-always.test.js &gt; bulkDiscount applies at exactly the bulk threshold</code>: fails 600/600 runs, <code>Expected values to be strictly equal: / 0 !== 0.1</code></li><li>Look at <code>src/cart.js:19</code> in bulkDiscount: <code>return quantity &gt; BULK_THRESHOLD ? BULK_RATE : 0;</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-random-random</code> fixes <code>test/flaky-random.test.js</code> (random, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-21-0908/flaky-random-random</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code> fixes <code>test/flaky-shared-state.test.js</code> (shared-state, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-timing-timing</code> fixes <code>test/flaky-timing.test.js</code> (timing, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-21-0908/flaky-timing-timing</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-shared-state-random</code>: a second random fix for <code>test/flaky-shared-state.test.js</code>; keep <code>nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code>. Delete with <code>git branch -D nightshift/night-2026-12-21-0908/flaky-shared-state-random</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-timing-random</code>: a second random fix for <code>test/flaky-timing.test.js</code>; keep <code>nightshift/night-2026-12-21-0908/flaky-timing-timing</code>. Delete with <code>git branch -D nightshift/night-2026-12-21-0908/flaky-timing-random</code></li></ul></details></aside>
+</div>
+<div class="meter" role="img" aria-label="30 of 31 cycles finished"><i style="width:96.8%"></i></div><p class="meter-cap"><span>30 of 31 cycles finished</span><b class="mono">96.8%</b></p>
+<div class="cellbar" role="img" aria-label="10 tests · 6 stable · 3 flaky, fixed · 1 real bug"><span class="grp"><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i></span><span class="grp"><i class="c-fixed"></i><i class="c-fixed"></i><i class="c-fixed"></i></span><span class="grp"><i class="c-bug"></i></span></div><p class="caption mono">10 tests · 6 stable · 3 flaky, fixed · 1 real bug</p>
 </section>
+<section class="cards"><div class="grid"><details class="card" id="card-flaky"><summary><span class="chead"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9"/></svg><span class="pill tone-ok">Fixed</span></span><b class="cval tone-ok">3</b><span class="ctitle">Flaky tests fixed</span><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li><code>test/flaky-random.test.js &gt; a small order stays under the small-order limit</code> · flaky 31% (187/600) · <code>nightshift/night-2026-12-21-0908/flaky-random-random</code> · 0 fails in 20 reruns</li><li><code>test/flaky-shared-state.test.js &gt; visit counter &gt; counts the second visit</code> · flaky 31% (185/600) · <code>nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code> · 0 fails in 20 reruns</li><li><code>test/flaky-timing.test.js &gt; slug job finishes before the timeout</code> · flaky 39% (234/600) · <code>nightshift/night-2026-12-21-0908/flaky-timing-timing</code> · 0 fails in 20 reruns</li></ul></dd><dt>Who</dt><dd>classifier and triage-agent found the cause; fix-planner and fixer made the branch; rerunner verified it.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter/tree/main/evidence/night-2026-12-21-0908">evidence/night-2026-12-21-0908</a></dd><dt>Checked</dt><dd>Each kept fix was rerun on its branch: 3 × 0/20.</dd></dl></details>
+<details class="card" id="card-bugs"><summary><span class="chead"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M12 7V4M8 11H4M20 11h-4M8 15H4M20 15h-4M9 5 7.5 3.5M15 5l1.5-1.5"/></svg><span class="pill tone-stop">Needs you</span></span><b class="cval tone-stop">1</b><span class="ctitle">Real bugs found</span><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li><code>test/broken-always.test.js &gt; bulkDiscount applies at exactly the bulk threshold</code>: <code>Expected values to be strictly equal: / 0 !== 0.1</code> · look at <code>src/cart.js:19</code></li></ul></dd><dt>Who</dt><dd>classifier (the test fails every run); the crew only reports real bugs, it never fixes them.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter">GitHub repository</a></dd><dt>Checked</dt><dd>Failed 600 of 600 runs.</dd></dl></details>
+<details class="card" id="card-runs"><summary><span class="chead"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.7L4 15.5M4 20v-4.5h4.5"/></svg><span class="pill tone-muted">Done</span></span><b class="cval tone-muted">6,000</b><span class="ctitle">Test runs</span><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li>10 tests over 31 cycles: 6 stable, 3 flaky, 1 broken.</li></ul></dd><dt>Who</dt><dd>rerunner, in a disposable copy of the suite.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter/tree/main/evidence/night-2026-12-21-0908">evidence/night-2026-12-21-0908</a></dd><dt>Checked</dt><dd>0 infrastructure errors (runs that gave no test results, not counted as failures).</dd></dl></details>
+<details class="card" id="card-sonar"><summary><span class="chead"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 10 4.1-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg><span class="pill tone-ok">Verified</span></span><b class="cval tone-ok">Passed</b><span class="ctitle">SonarQube quality gate</span><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li>The SonarQube Cloud quality gate of the main branch.</li></ul></dd><dt>Who</dt><dd>SonarQube Cloud; read by npm run sonar:status.</dd><dt>Link</dt><dd><a href="https://sonarcloud.io/summary/overall?id=Priya-MRN_flaky-test-hunter">SonarQube Cloud</a></dd><dt>Checked</dt><dd>Checked 2026-12-22T21:13:49.181Z.</dd></dl></details></div></section>
+<section class="activity">
+<div class="sec-head"><h2>Overnight activity</h2><p class="chips"><span class="chip tone-ok">No interruptions · max gap 61 s</span></p></div>
+<ol class="events"><li><b class="n tone-muted">1</b><div><p class="ev"><span class="mono">03:38</span> · Shift started</p><p class="evd">The crew ran 31 cycles, one about every 12 minutes.</p></div></li><li><b class="n tone-ok">2</b><div><p class="ev"><span class="mono">09:53</span> · Handover</p><p class="evd">The shift ended and this report was written.</p></div></li></ol>
+<p class="muted tz">Times are in UTC.</p>
+</section>
+<aside class="needs">
+<div class="sec-head"><h2>Your attention required</h2><span class="pill tone-need">3 pending</span></div>
+<details class="need"><summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-3M14 4.5 11.5 7 14 9.5"/></svg><span class="ntitle">Fix the real bug at <code>src/cart.js:19</code><span class="nsub">See the details</span></span><span class="go"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span></summary><ul><li><code>test/broken-always.test.js &gt; bulkDiscount applies at exactly the bulk threshold</code>: fails 600/600 runs, <code>Expected values to be strictly equal: / 0 !== 0.1</code></li><li>Look at <code>src/cart.js:19</code> in bulkDiscount: <code>return quantity &gt; BULK_THRESHOLD ? BULK_RATE : 0;</code></li></ul></details>
+<details class="need"><summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-3M14 4.5 11.5 7 14 9.5"/></svg><span class="ntitle">Review and merge 3 fix branches<span class="nsub">See the details</span></span><span class="go"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span></summary><ul><li><code>nightshift/night-2026-12-21-0908/flaky-random-random</code> fixes <code>test/flaky-random.test.js</code> (random, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-21-0908/flaky-random-random</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code> fixes <code>test/flaky-shared-state.test.js</code> (shared-state, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-timing-timing</code> fixes <code>test/flaky-timing.test.js</code> (timing, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-21-0908/flaky-timing-timing</code></li></ul></details>
+<details class="need"><summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-3M14 4.5 11.5 7 14 9.5"/></svg><span class="ntitle">Delete 2 spare branches<span class="nsub">See the details</span></span><span class="go"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></span></summary><ul><li><code>nightshift/night-2026-12-21-0908/flaky-shared-state-random</code>: a second random fix for <code>test/flaky-shared-state.test.js</code>; keep <code>nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code>. Delete with <code>git branch -D nightshift/night-2026-12-21-0908/flaky-shared-state-random</code></li><li><code>nightshift/night-2026-12-21-0908/flaky-timing-random</code>: a second random fix for <code>test/flaky-timing.test.js</code>; keep <code>nightshift/night-2026-12-21-0908/flaky-timing-timing</code>. Delete with <code>git branch -D nightshift/night-2026-12-21-0908/flaky-timing-random</code></li></ul></details>
+</aside>
 <section class="timeline">
 <div class="tl-head">
 <h2><span class="wide">31 cycles, 6 steps each</span><span class="narrow">Every cycle, 6 steps</span></h2>
 <p class="muted">one cycle about every 12 minutes · one block per cycle</p>
-<p class="chips"><span class="chip tone-ok">No interruptions · max gap 61 s</span></p>
 </div>
 <div class="lanes">
 <details class="lane"><summary><span class="ln"><b class="sq">1</b><span class="lname">Prepare</span><span class="who">workspace-keeper</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2.26%" title="c1: succeeded"></i><i class="s-succeeded" style="left:2.89%;width:2.26%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.15%;width:2.26%" title="c3: succeeded"></i><i class="s-succeeded" style="left:10%;width:2.26%" title="c4: succeeded"></i><i class="s-succeeded" style="left:13.86%;width:2.26%" title="c5: succeeded"></i><i class="s-succeeded" style="left:17.43%;width:2.26%" title="c6: succeeded"></i><i class="s-succeeded" style="left:21.33%;width:2.26%" title="c7: succeeded"></i><i class="s-succeeded" style="left:24.62%;width:2.26%" title="c8: succeeded"></i><i class="s-succeeded" style="left:27.59%;width:2.26%" title="c9: succeeded"></i><i class="s-succeeded" style="left:30.85%;width:2.26%" title="c10: succeeded"></i><i class="s-succeeded" style="left:33.95%;width:2.26%" title="c11: succeeded"></i><i class="s-succeeded" style="left:37.08%;width:2.26%" title="c12: succeeded"></i><i class="s-succeeded" style="left:40.12%;width:2.26%" title="c13: succeeded"></i><i class="s-succeeded" style="left:43.34%;width:2.26%" title="c14: succeeded"></i><i class="s-succeeded" style="left:46.59%;width:2.26%" title="c15: succeeded"></i><i class="s-succeeded" style="left:50.08%;width:2.26%" title="c16: succeeded"></i><i class="s-succeeded" style="left:53.34%;width:2.26%" title="c17: succeeded"></i><i class="s-succeeded" style="left:56.54%;width:2.26%" title="c18: succeeded"></i><i class="s-succeeded" style="left:59.9%;width:2.26%" title="c19: succeeded"></i><i class="s-succeeded" style="left:63.12%;width:2.26%" title="c20: succeeded"></i><i class="s-succeeded" style="left:66.42%;width:2.26%" title="c21: succeeded"></i><i class="s-succeeded" style="left:69.77%;width:2.26%" title="c22: succeeded"></i><i class="s-succeeded" style="left:73.17%;width:2.26%" title="c23: succeeded"></i><i class="s-succeeded" style="left:76.76%;width:2.26%" title="c24: succeeded"></i><i class="s-succeeded" style="left:80.29%;width:2.26%" title="c25: succeeded"></i><i class="s-succeeded" style="left:83.48%;width:2.26%" title="c26: succeeded"></i><i class="s-succeeded" style="left:86.69%;width:2.26%" title="c27: succeeded"></i><i class="s-succeeded" style="left:89.91%;width:2.26%" title="c28: succeeded"></i><i class="s-succeeded" style="left:93.24%;width:2.26%" title="c29: succeeded"></i><i class="s-succeeded" style="left:96.5%;width:2.26%" title="c30: succeeded"></i><i class="s-waiting" style="left:97.74%;width:2.26%" title="c31: waiting"></i></span><span class="lres mono">31 cycles</span></summary><div class="ldetail"><p>Makes a fresh, disposable copy of the test suite for the cycle.</p><p><strong>Who:</strong> workspace-keeper: prepares and verifies the disposable clone of the suite</p><p><strong>Check:</strong> Finished in 30 of 31 cycles.</p></div></details>
@@ -198,21 +228,15 @@ footer { color: #B4C2E2; font-size: 13px; border-top: 1px solid #1B3066; padding
 <details class="lane"><summary><span class="ln"><b class="sq">6</b><span class="lname">Report + brief</span><span class="who">report-writer, reporter-agent</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2.26%" title="c1: succeeded"></i><i class="s-succeeded" style="left:2.89%;width:2.26%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.15%;width:2.26%" title="c3: succeeded"></i><i class="s-succeeded" style="left:10%;width:2.26%" title="c4: succeeded"></i><i class="s-succeeded" style="left:13.86%;width:2.26%" title="c5: succeeded"></i><i class="s-succeeded" style="left:17.43%;width:2.26%" title="c6: succeeded"></i><i class="s-succeeded" style="left:21.33%;width:2.26%" title="c7: succeeded"></i><i class="s-succeeded" style="left:24.62%;width:2.26%" title="c8: succeeded"></i><i class="s-succeeded" style="left:27.59%;width:2.26%" title="c9: succeeded"></i><i class="s-succeeded" style="left:30.85%;width:2.26%" title="c10: succeeded"></i><i class="s-succeeded" style="left:33.95%;width:2.26%" title="c11: succeeded"></i><i class="s-succeeded" style="left:37.08%;width:2.26%" title="c12: succeeded"></i><i class="s-succeeded" style="left:40.12%;width:2.26%" title="c13: succeeded"></i><i class="s-succeeded" style="left:43.34%;width:2.26%" title="c14: succeeded"></i><i class="s-succeeded" style="left:46.59%;width:2.26%" title="c15: succeeded"></i><i class="s-succeeded" style="left:50.08%;width:2.26%" title="c16: succeeded"></i><i class="s-succeeded" style="left:53.34%;width:2.26%" title="c17: succeeded"></i><i class="s-succeeded" style="left:56.54%;width:2.26%" title="c18: succeeded"></i><i class="s-succeeded" style="left:59.9%;width:2.26%" title="c19: succeeded"></i><i class="s-succeeded" style="left:63.12%;width:2.26%" title="c20: succeeded"></i><i class="s-succeeded" style="left:66.42%;width:2.26%" title="c21: succeeded"></i><i class="s-succeeded" style="left:69.77%;width:2.26%" title="c22: succeeded"></i><i class="s-succeeded" style="left:73.17%;width:2.26%" title="c23: succeeded"></i><i class="s-succeeded" style="left:76.76%;width:2.26%" title="c24: succeeded"></i><i class="s-succeeded" style="left:80.29%;width:2.26%" title="c25: succeeded"></i><i class="s-succeeded" style="left:83.48%;width:2.26%" title="c26: succeeded"></i><i class="s-succeeded" style="left:86.69%;width:2.26%" title="c27: succeeded"></i><i class="s-succeeded" style="left:89.91%;width:2.26%" title="c28: succeeded"></i><i class="s-succeeded" style="left:93.24%;width:2.26%" title="c29: succeeded"></i><i class="s-succeeded" style="left:96.5%;width:2.26%" title="c30: succeeded"></i><i class="s-waiting" style="left:97.74%;width:2.26%" title="c31: waiting"></i></span><span class="lres mono">this page</span></summary><div class="ldetail"><p>Writes the cycle report and this morning report; the reporter agent writes the short brief.</p><p><strong>Who:</strong> report-writer: writes the cycle report and the morning report; reporter-agent: writes the morning brief a human reads first</p><p><strong>Check:</strong> Finished in 30 of 31 cycles. Its numbers come from ledger.jsonl, history.json and shift.json.</p></div></details>
 
 </div>
-<div class="axis mono" aria-hidden="true"><span></span><span class="track"><span style="left:0%">03:38</span><span style="left:21.71%">05:00</span><span style="left:37.7%">06:00</span><span style="left:53.69%">07:00</span><span style="left:69.68%">08:00</span><span style="left:85.67%">09:00</span><span style="left:100%">09:53 UTC</span></span><span></span></div>
+<div class="axis mono" aria-hidden="true"><span></span><span class="track"><span style="left:0%">03:38</span><span style="left:21.71%">05:00</span><span style="left:37.7%">06:00</span><span style="left:53.69%">07:00</span><span style="left:69.68%">08:00</span><span style="left:100%">09:53 UTC</span></span><span></span></div>
 <p class="legend"><span><i class="s-succeeded"></i>succeeded 30</span><span><i class="s-waiting"></i>waiting or cut off 1</span><span><i class="s-failed"></i>failed 0</span></p>
 </section>
-<div class="bottom">
-<section class="cards"><h2 class="narrow">What got done</h2><div class="grid"><details class="card" id="card-flaky"><summary><span class="ctitle">Flaky tests fixed</span><b class="cval tone-ok">3</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li><code>test/flaky-random.test.js &gt; a small order stays under the small-order limit</code> · flaky 31% (187/600) · <code>nightshift/night-2026-12-21-0908/flaky-random-random</code> · 0 fails in 20 reruns</li><li><code>test/flaky-shared-state.test.js &gt; visit counter &gt; counts the second visit</code> · flaky 31% (185/600) · <code>nightshift/night-2026-12-21-0908/flaky-shared-state-shared-state</code> · 0 fails in 20 reruns</li><li><code>test/flaky-timing.test.js &gt; slug job finishes before the timeout</code> · flaky 39% (234/600) · <code>nightshift/night-2026-12-21-0908/flaky-timing-timing</code> · 0 fails in 20 reruns</li></ul></dd><dt>Who</dt><dd>classifier and triage-agent found the cause; fix-planner and fixer made the branch; rerunner verified it.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter/tree/main/evidence/night-2026-12-21-0908">evidence/night-2026-12-21-0908</a></dd><dt>Checked</dt><dd>Each kept fix was rerun on its branch: 3 × 0/20.</dd></dl></details>
-<details class="card" id="card-bugs"><summary><span class="ctitle">Real bugs found</span><b class="cval tone-stop">1</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li><code>test/broken-always.test.js &gt; bulkDiscount applies at exactly the bulk threshold</code>: <code>Expected values to be strictly equal: / 0 !== 0.1</code> · look at <code>src/cart.js:19</code></li></ul></dd><dt>Who</dt><dd>classifier (the test fails every run); the crew only reports real bugs, it never fixes them.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter">GitHub repository</a></dd><dt>Checked</dt><dd>Failed 600 of 600 runs.</dd></dl></details>
-<details class="card" id="card-runs"><summary><span class="ctitle">Test runs</span><b class="cval tone-muted">6,000</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li>10 tests over 31 cycles: 6 stable, 3 flaky, 1 broken.</li></ul></dd><dt>Who</dt><dd>rerunner, in a disposable copy of the suite.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter/tree/main/evidence/night-2026-12-21-0908">evidence/night-2026-12-21-0908</a></dd><dt>Checked</dt><dd>0 infrastructure errors (runs that gave no test results, not counted as failures).</dd></dl></details>
-<details class="card" id="card-sonar"><summary><span class="ctitle">SonarQube quality gate</span><b class="cval tone-ok">Passed</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li>The SonarQube Cloud quality gate of the main branch.</li></ul></dd><dt>Who</dt><dd>SonarQube Cloud; read by npm run sonar:status.</dd><dt>Link</dt><dd><a href="https://sonarcloud.io/summary/overall?id=Priya-MRN_flaky-test-hunter">SonarQube Cloud</a></dd><dt>Checked</dt><dd>Checked 2026-12-22T21:13:49.181Z.</dd></dl></details></div></section>
 <section class="trust">
 <h2>Can you trust it?</h2>
-<ul class="rows"><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>SonarQube gate</span><b class="tone-ok">Passed</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Pull-the-plug test</span><b class="tone-ok">Passed, resumed at superstep 5 (plug-20261222-201532)</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Cycles</span><b class="tone-ok">30/31 done, 0 failed</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Evidence checksums</span><b class="tone-ok">SHA256SUMS in evidence/night-2026-12-21-0908</b></li></ul>
+<ul class="rows"><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>SonarQube gate</span><b class="tone-ok">Passed</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Pull-the-plug test</span><b class="tone-ok">Passed, resumed at superstep 5 (plug-20261222-202906)</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Cycles</span><b class="tone-ok">30/31 done, 0 failed</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Evidence checksums</span><b class="tone-ok">SHA256SUMS in evidence/night-2026-12-21-0908</b></li></ul>
 <div class="notproven"><h3>Not proven</h3><ul><li>20 clean reruns make a fix likely, not certain.</li><li><code>test/flaky-shared-state.test.js &gt; visit counter &gt; counts the second visit</code> is flaky (31%, 185/600), not broken, but the triage agent labelled it real-bug in c13, so that fix was skipped. The model got it wrong.</li><li><code>test/flaky-timing.test.js &gt; slug job finishes before the timeout</code> is flaky (39%, 234/600), not broken, but the triage agent labelled it real-bug in c7, so that fix was skipped. The model got it wrong.</li><li>A random fix for <code>test/flaky-shared-state.test.js</code> also passed (0 fails in 20 reruns), though the kept fix says the cause is shared-state: passing reruns do not prove the cause.</li><li>A random fix for <code>test/flaky-timing.test.js</code> also passed (0 fails in 20 reruns), though the kept fix says the cause is timing: passing reruns do not prove the cause.</li><li>1 cycle (c31) was still waiting at the deadline. It can be resumed.</li><li>Review every branch before merging.</li></ul></div>
 
 </section>
-</div>
 <footer><p>Every number comes from <code>ledger.jsonl</code>, <code>history.json</code> and <code>shift.json</code>. Built with Tirion, runs on Omega. — the night crew · <a href="https://github.com/Priya-MRN/flaky-test-hunter">GitHub repository</a></p></footer>
 </main>
 </body>
