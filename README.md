@@ -7,6 +7,12 @@ Built for the WeMakeDevs Night Shift hackathon on [Omega](https://docs.futureagi
 small local model (`ollama:llama3.2:3b`). The demo target is `sample-target/`, a tiny suite that is flaky and broken on
 purpose. Its `README.md` is the answer key.
 
+## Demo and morning report
+
+- **Demo video (2:46):** [watch on Google Drive](https://drive.google.com/file/d/1UVLHeJ4ZGLF2PO_ZTQ_k9WgkmHxu8Mqp/view?usp=sharing)
+- **Morning report:** [the 22 Dec night](https://priya-mrn.github.io/flaky-test-hunter/) (6 h 10 m, 35 cycles) · [the 21 Dec night](https://priya-mrn.github.io/flaky-test-hunter/night-2026-12-21-0908.html) (6 h 14 m, 31 cycles)
+- **Quality gate:** [SonarQube Cloud](https://sonarcloud.io/summary/overall?id=Priya-MRN_flaky-test-hunter)
+
 ## The crew
 
 Eight crew members, in the order they work (`crewRoster()` in `src/night/workflow.ts`). Two are model agents; six are
