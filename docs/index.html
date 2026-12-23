@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night shift handover · night-2026-12-22-2019</title>
+<style>
+* { box-sizing: border-box; }
+html { background: #0A1230; }
+body { margin: 0; background: #0A1230; color: #FFFFFF; font: 15px/1.45 "Instrument Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1480px; margin: 0 auto; padding: 18px 32px 28px; display: flex; flex-direction: column; gap: 22px; }
+h1, h2, h3, p { margin: 0; }
+code, .mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+code { font-size: 0.86em; overflow-wrap: anywhere; }
+a { color: #1F4FC4; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible, a:focus-visible { outline: 3px solid #5B9BFF; outline-offset: 2px; border-radius: 6px; }
+.narrow { display: none; }
+.muted { color: #B4C2E2; }
+.tone-ok { color: #3DD6B0; }
+.tone-stop { color: #FF8674; }
+.tone-need { color: #FFB938; }
+.tone-muted { color: #D3DDF3; }
+
+.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: #D3DDF3; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #FFFFFF; }
+.top .when { font-size: 13px; }
+.top .night { margin-left: auto; font-size: 13px; color: #B4C2E2; }
+
+.hero { display: flex; flex-wrap: wrap; gap: 22px; align-items: stretch; }
+.hello { flex: 1 1 360px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+h1 { font-size: 54px; line-height: 1.05; font-weight: 700; letter-spacing: -0.01em; }
+.summary { color: #D3DDF3; font-size: 17px; max-width: 46ch; }
+.result { flex: 1 1 380px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.nums { display: flex; gap: 26px; align-items: flex-end; flex-wrap: wrap; }
+.num b { display: block; font-size: 48px; line-height: 1; font-weight: 700; }
+.num.big b { font-size: 72px; }
+.num span { color: #B4C2E2; font-size: 13px; }
+.cellbar { display: flex; gap: 9px; flex-wrap: wrap; }
+.cellbar .grp { display: flex; gap: 3px; }
+.cellbar i { width: 16px; height: 22px; border-radius: 3px; display: block; }
+.c-stable { background: #4A5A86; }
+.c-fixed { background: #3DD6B0; }
+.c-unfixed { background: #FFB938; }
+.c-bug { background: #FF8674; }
+.caption { font-size: 13px; color: #B4C2E2; }
+.needs { flex: 1 1 340px; background: #FFB938; color: #0E1737; border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+.needs h2 { font-size: 22px; }
+.needs ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-weight: 600; }
+.needs code { font-weight: 600; }
+.needs details { margin-top: 2px; }
+.needs summary { display: inline-block; background: #0E1737; color: #FFFFFF; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+.needs ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+.clear { flex: 1 1 340px; background: #15224F; border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.clear h2 { font-size: 22px; color: #3DD6B0; }
+
+.timeline { --cols: 220px 1fr 150px; background: #0E1A40; background-image: linear-gradient(90deg, #0E1A40 0.00% 14.29%, #111E49 14.29% 28.57%, #142352 28.57% 42.86%, #17295C 42.86% 57.14%, #1B3066 57.14% 71.43%, #203872 71.43% 85.71%, #26427E 85.71% 100.00%); border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+.tl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.tl-head h2 { font-size: 20px; }
+.chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; border: 1px solid currentColor; }
+.lanes { position: relative; display: flex; flex-direction: column; }
+.lane summary { display: grid; grid-template-columns: var(--cols); align-items: center; min-height: 38px; gap: 12px; }
+.ln { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sq { color: #B4C2E2; font-weight: 600; min-width: 1.2em; }
+.lname { font-weight: 600; }
+.lane .who { display: none; }
+.bar { position: relative; height: 20px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); }
+.bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.s-succeeded { background: #3DD6B0; }
+.s-waiting, .s-running { background: #FFB938; }
+.s-failed { background: #FF8674; }
+.s-unknown { background: #4A5A86; }
+.lres { font-size: 13px; color: #D3DDF3; text-align: right; }
+.ldetail { margin: 2px 0 10px; padding: 10px 14px; background: rgba(10, 18, 48, 0.55); border-radius: 10px; font-size: 14px; color: #D3DDF3; display: grid; gap: 4px; }
+.marks { position: absolute; inset: 0; display: grid; grid-template-columns: var(--cols); gap: 12px; pointer-events: none; }
+.track { position: relative; }
+.marks i { position: absolute; top: 0; bottom: 0; border-left: 2px dashed #FF8674; }
+.axis { display: grid; grid-template-columns: var(--cols); gap: 12px; font-size: 12px; color: #B4C2E2; height: 16px; }
+.axis .track span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.axis .track span:first-child { transform: none; }
+.axis .track span:last-child { transform: translateX(-100%); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: #D3DDF3; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+.bottom { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; align-items: start; }
+.cards .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card { background: #FFFFFF; color: #0E1737; border-radius: 16px; padding: 16px 18px; border: 2px solid transparent; }
+.card[open] { border-color: #CFE0FF; }
+.card summary { display: flex; flex-direction: column; gap: 4px; }
+.ctitle { color: #46557A; font-weight: 600; }
+.cval { font-size: 40px; line-height: 1.1; font-weight: 700; }
+.card .more { color: #1F4FC4; font-size: 13px; font-weight: 600; }
+.card .tone-ok { color: #0B6E58; }
+.card .tone-stop { color: #AE2E24; }
+.card .tone-need { color: #8A5200; }
+.card .tone-muted { color: #0E1737; }
+.card dl { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #E6EBF5; display: grid; grid-template-columns: 70px 1fr; gap: 6px 10px; font-size: 14px; }
+.card dt { color: #46557A; font-weight: 600; }
+.card dd { margin: 0; }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.trust { background: #FFFFFF; color: #0E1737; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.trust h2 { font-size: 20px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #E6EBF5; }
+.mark { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; color: #FFFFFF; }
+.mark.tone-ok { background: #0B6E58; color: #FFFFFF; }
+.mark.tone-need { background: #FFF4DC; color: #8A5200; }
+.mark.tone-stop { background: #AE2E24; color: #FFFFFF; }
+.rows b { text-align: right; font-weight: 600; }
+.rows b.tone-ok { color: #0B6E58; }
+.rows b.tone-need { color: #8A5200; background: #FFF4DC; border-radius: 6px; padding: 1px 8px; }
+.rows b.tone-stop { color: #AE2E24; }
+.notproven { background: #FFF4DC; border-left: 5px solid #FFB938; border-radius: 10px; padding: 12px 14px; }
+.notproven h3 { color: #8A5200; font-size: 15px; margin-bottom: 6px; }
+.notproven ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.brief summary { color: #1F4FC4; font-weight: 600; font-size: 14px; }
+.brief p { color: #46557A; font-size: 13px; margin-top: 6px; }
+.brief blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid #E6EBF5; font-size: 14px; }
+footer { color: #B4C2E2; font-size: 13px; border-top: 1px solid #1B3066; padding-top: 12px; }
+
+@media (max-width: 759px) {
+  main { padding: 16px; gap: 18px; }
+  .wide { display: none; }
+  .narrow { display: inline; }
+  h2.narrow { display: block; }
+  h1 { font-size: 44px; }
+  .top .night { margin-left: 0; }
+  .hero, .hello, .result { display: flex; flex-direction: column; }
+  .hero > * { flex: 1 1 auto; }
+  .bottom { display: contents; }
+  .hero { order: 1; }
+  .cards { order: 2; }
+  .timeline { order: 3; background: #0E1A40; }
+  .trust { order: 4; }
+  footer { order: 5; }
+  .cards h2 { font-size: 20px; margin-bottom: 10px; }
+  .cards .grid { grid-template-columns: 1fr; gap: 0; background: #FFFFFF; border-radius: 16px; overflow: hidden; }
+  .card { border-radius: 0; border: 0; border-bottom: 1px solid #E6EBF5; }
+  .card[open] { background: #F7F9FD; }
+  .card summary { flex-direction: row; align-items: baseline; justify-content: space-between; }
+  .cval { font-size: 28px; }
+  .tl-head { display: contents; }
+  .tl-head h2 { order: 1; }
+  .tl-head .muted, .axis, .legend, .marks, .bar { display: none; }
+  .lanes { order: 2; }
+  .chips { order: 3; margin-left: 0; }
+  .lane { position: relative; padding-bottom: 12px; }
+  .lane:not(:last-of-type)::after { content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: #3DD6B0; }
+  .lane summary { grid-template-columns: 1fr auto; align-items: start; }
+  .ln { display: grid; grid-template-columns: 32px 1fr; column-gap: 12px; align-items: center; }
+  .sq { grid-row: span 2; width: 32px; height: 32px; border-radius: 8px; background: #3DD6B0; color: #0A1230; display: grid; place-items: center; }
+  .lane .who { display: block; color: #B4C2E2; font-size: 13px; }
+  .lres { padding-top: 6px; }
+  .ldetail { margin-left: 44px; }
+}
+
+@media print {
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  main { max-width: none; padding: 12px; }
+  details > *:not(summary) { display: block; }
+  details::details-content { content-visibility: visible; display: contents; }
+  .card, .lane, .trust, .needs, .clear { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><span class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false"><path d="M4 6h8M4 11h14M4 16h10" stroke="#3DD6B0" stroke-width="3" stroke-linecap="round" fill="none"/></svg>Flaky Test Hunter</span><span class="mono when">Tue 22 Dec · 14:49 – 21:00 UTC · 6 h 11 m</span><span class="mono night">night-2026-12-22-2019</span></header>
+<section class="hero">
+<div class="hello">
+<p class="status tone-need"><span class="dot"></span>Needs your attention</p>
+<h1>Good morning.</h1>
+<p class="summary">All 3 flaky tests are fixed. No stops all night. 1 real bug waits for you.</p>
+</div>
+<div class="result"><div class="nums">
+<div class="num big tone-ok"><b>3</b><span>flaky tests fixed</span></div>
+<div class="num tone-ok"><b>0</b><span>stops</span></div>
+<div class="num tone-need"><b>2</b><span>waiting for you</span></div>
+</div><div class="cellbar" role="img" aria-label="10 tests · 6 stable · 3 flaky, fixed · 1 real bug"><span class="grp"><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i><i class="c-stable"></i></span><span class="grp"><i class="c-fixed"></i><i class="c-fixed"></i><i class="c-fixed"></i></span><span class="grp"><i class="c-bug"></i></span></div><p class="caption mono">10 tests · 6 stable · 3 flaky, fixed · 1 real bug</p></div>
+<aside class="needs"><h2>2 things for you</h2><ol><li>Fix the real bug at <code>src/cart.js:19</code></li><li>Review and merge 3 fix branches</li></ol><details><summary>See the details</summary><ul><li><code>test/broken-always.test.js &gt; bulkDiscount applies at exactly the bulk threshold</code>: fails 700/700 runs, <code>Expected values to be strictly equal: / 0 !== 0.1</code></li><li>Look at <code>src/cart.js:19</code> in bulkDiscount: <code>return quantity &gt; BULK_THRESHOLD ? BULK_RATE : 0;</code></li><li><code>nightshift/night-2026-12-22-2019/flaky-random-random</code> fixes <code>test/flaky-random.test.js</code> (random, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-22-2019/flaky-random-random</code></li><li><code>nightshift/night-2026-12-22-2019/flaky-shared-state-shared-state</code> fixes <code>test/flaky-shared-state.test.js</code> (shared-state, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-22-2019/flaky-shared-state-shared-state</code></li><li><code>nightshift/night-2026-12-22-2019/flaky-timing-timing</code> fixes <code>test/flaky-timing.test.js</code> (timing, 0 fails in 20 reruns). Review with <code>git diff main..nightshift/night-2026-12-22-2019/flaky-timing-timing</code></li></ul></details></aside>
+</section>
+<section class="timeline">
+<div class="tl-head">
+<h2><span class="wide">35 cycles, 6 steps each</span><span class="narrow">Every cycle, 6 steps</span></h2>
+<p class="muted">one cycle about every 11 minutes · one block per cycle</p>
+<p class="chips"><span class="chip tone-ok">No interruptions · max gap 60 s</span></p>
+</div>
+<div class="lanes">
+<details class="lane"><summary><span class="ln"><b class="sq">1</b><span class="lname">Prepare</span><span class="who">workspace-keeper</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2%" title="c1: succeeded"></i><i class="s-succeeded" style="left:3.02%;width:2%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.1%;width:2%" title="c3: succeeded"></i><i class="s-succeeded" style="left:9.14%;width:2%" title="c4: succeeded"></i><i class="s-succeeded" style="left:12.06%;width:2%" title="c5: succeeded"></i><i class="s-succeeded" style="left:14.99%;width:2%" title="c6: succeeded"></i><i class="s-succeeded" style="left:17.93%;width:2%" title="c7: succeeded"></i><i class="s-succeeded" style="left:20.87%;width:2%" title="c8: succeeded"></i><i class="s-succeeded" style="left:23.78%;width:2%" title="c9: succeeded"></i><i class="s-succeeded" style="left:26.77%;width:2%" title="c10: succeeded"></i><i class="s-succeeded" style="left:29.7%;width:2%" title="c11: succeeded"></i><i class="s-succeeded" style="left:32.64%;width:2%" title="c12: succeeded"></i><i class="s-succeeded" style="left:35.57%;width:2%" title="c13: succeeded"></i><i class="s-succeeded" style="left:38.51%;width:2%" title="c14: succeeded"></i><i class="s-succeeded" style="left:41.43%;width:2%" title="c15: succeeded"></i><i class="s-succeeded" style="left:44.35%;width:2%" title="c16: succeeded"></i><i class="s-succeeded" style="left:47.28%;width:2%" title="c17: succeeded"></i><i class="s-succeeded" style="left:50.21%;width:2%" title="c18: succeeded"></i><i class="s-succeeded" style="left:53.14%;width:2%" title="c19: succeeded"></i><i class="s-succeeded" style="left:56.04%;width:2%" title="c20: succeeded"></i><i class="s-succeeded" style="left:58.94%;width:2%" title="c21: succeeded"></i><i class="s-succeeded" style="left:61.85%;width:2%" title="c22: succeeded"></i><i class="s-succeeded" style="left:64.79%;width:2%" title="c23: succeeded"></i><i class="s-succeeded" style="left:67.71%;width:2%" title="c24: succeeded"></i><i class="s-succeeded" style="left:70.64%;width:2%" title="c25: succeeded"></i><i class="s-succeeded" style="left:73.55%;width:2%" title="c26: succeeded"></i><i class="s-succeeded" style="left:76.48%;width:2%" title="c27: succeeded"></i><i class="s-succeeded" style="left:79.41%;width:2%" title="c28: succeeded"></i><i class="s-succeeded" style="left:82.35%;width:2%" title="c29: succeeded"></i><i class="s-succeeded" style="left:85.26%;width:2%" title="c30: succeeded"></i><i class="s-succeeded" style="left:88.18%;width:2%" title="c31: succeeded"></i><i class="s-succeeded" style="left:91.09%;width:2%" title="c32: succeeded"></i><i class="s-succeeded" style="left:93.97%;width:2%" title="c33: succeeded"></i><i class="s-succeeded" style="left:96.89%;width:2%" title="c34: succeeded"></i><i class="s-succeeded" style="left:98%;width:2%" title="c35: succeeded"></i></span><span class="lres mono">35 cycles</span></summary><div class="ldetail"><p>Makes a fresh, disposable copy of the test suite for the cycle.</p><p><strong>Who:</strong> workspace-keeper: prepares and verifies the disposable clone of the suite</p><p><strong>Check:</strong> Finished in 35 of 35 cycles.</p></div></details>
+<details class="lane"><summary><span class="ln"><b class="sq">2</b><span class="lname">Rerun</span><span class="who">rerunner</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2%" title="c1: succeeded"></i><i class="s-succeeded" style="left:3.02%;width:2%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.1%;width:2%" title="c3: succeeded"></i><i class="s-succeeded" style="left:9.14%;width:2%" title="c4: succeeded"></i><i class="s-succeeded" style="left:12.06%;width:2%" title="c5: succeeded"></i><i class="s-succeeded" style="left:14.99%;width:2%" title="c6: succeeded"></i><i class="s-succeeded" style="left:17.93%;width:2%" title="c7: succeeded"></i><i class="s-succeeded" style="left:20.87%;width:2%" title="c8: succeeded"></i><i class="s-succeeded" style="left:23.78%;width:2%" title="c9: succeeded"></i><i class="s-succeeded" style="left:26.77%;width:2%" title="c10: succeeded"></i><i class="s-succeeded" style="left:29.7%;width:2%" title="c11: succeeded"></i><i class="s-succeeded" style="left:32.64%;width:2%" title="c12: succeeded"></i><i class="s-succeeded" style="left:35.57%;width:2%" title="c13: succeeded"></i><i class="s-succeeded" style="left:38.51%;width:2%" title="c14: succeeded"></i><i class="s-succeeded" style="left:41.43%;width:2%" title="c15: succeeded"></i><i class="s-succeeded" style="left:44.35%;width:2%" title="c16: succeeded"></i><i class="s-succeeded" style="left:47.28%;width:2%" title="c17: succeeded"></i><i class="s-succeeded" style="left:50.21%;width:2%" title="c18: succeeded"></i><i class="s-succeeded" style="left:53.14%;width:2%" title="c19: succeeded"></i><i class="s-succeeded" style="left:56.04%;width:2%" title="c20: succeeded"></i><i class="s-succeeded" style="left:58.94%;width:2%" title="c21: succeeded"></i><i class="s-succeeded" style="left:61.85%;width:2%" title="c22: succeeded"></i><i class="s-succeeded" style="left:64.79%;width:2%" title="c23: succeeded"></i><i class="s-succeeded" style="left:67.71%;width:2%" title="c24: succeeded"></i><i class="s-succeeded" style="left:70.64%;width:2%" title="c25: succeeded"></i><i class="s-succeeded" style="left:73.55%;width:2%" title="c26: succeeded"></i><i class="s-succeeded" style="left:76.48%;width:2%" title="c27: succeeded"></i><i class="s-succeeded" style="left:79.41%;width:2%" title="c28: succeeded"></i><i class="s-succeeded" style="left:82.35%;width:2%" title="c29: succeeded"></i><i class="s-succeeded" style="left:85.26%;width:2%" title="c30: succeeded"></i><i class="s-succeeded" style="left:88.18%;width:2%" title="c31: succeeded"></i><i class="s-succeeded" style="left:91.09%;width:2%" title="c32: succeeded"></i><i class="s-succeeded" style="left:93.97%;width:2%" title="c33: succeeded"></i><i class="s-succeeded" style="left:96.89%;width:2%" title="c34: succeeded"></i><i class="s-succeeded" style="left:98%;width:2%" title="c35: succeeded"></i></span><span class="lres mono">7,000 runs</span></summary><div class="ldetail"><p>Runs every test file many times and keeps the TAP output.</p><p><strong>Who:</strong> rerunner: reruns the suite (and each fix) many times and keeps the TAP files</p><p><strong>Check:</strong> Finished in 35 of 35 cycles. 0 infrastructure errors (runs with no test results).</p></div></details>
+<details class="lane"><summary><span class="ln"><b class="sq">3</b><span class="lname">Classify + diagnose</span><span class="who">classifier, triage-agent</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2%" title="c1: succeeded"></i><i class="s-succeeded" style="left:3.02%;width:2%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.1%;width:2%" title="c3: succeeded"></i><i class="s-succeeded" style="left:9.14%;width:2%" title="c4: succeeded"></i><i class="s-succeeded" style="left:12.06%;width:2%" title="c5: succeeded"></i><i class="s-succeeded" style="left:14.99%;width:2%" title="c6: succeeded"></i><i class="s-succeeded" style="left:17.93%;width:2%" title="c7: succeeded"></i><i class="s-succeeded" style="left:20.87%;width:2%" title="c8: succeeded"></i><i class="s-succeeded" style="left:23.78%;width:2%" title="c9: succeeded"></i><i class="s-succeeded" style="left:26.77%;width:2%" title="c10: succeeded"></i><i class="s-succeeded" style="left:29.7%;width:2%" title="c11: succeeded"></i><i class="s-succeeded" style="left:32.64%;width:2%" title="c12: succeeded"></i><i class="s-succeeded" style="left:35.57%;width:2%" title="c13: succeeded"></i><i class="s-succeeded" style="left:38.51%;width:2%" title="c14: succeeded"></i><i class="s-succeeded" style="left:41.43%;width:2%" title="c15: succeeded"></i><i class="s-succeeded" style="left:44.35%;width:2%" title="c16: succeeded"></i><i class="s-succeeded" style="left:47.28%;width:2%" title="c17: succeeded"></i><i class="s-succeeded" style="left:50.21%;width:2%" title="c18: succeeded"></i><i class="s-succeeded" style="left:53.14%;width:2%" title="c19: succeeded"></i><i class="s-succeeded" style="left:56.04%;width:2%" title="c20: succeeded"></i><i class="s-succeeded" style="left:58.94%;width:2%" title="c21: succeeded"></i><i class="s-succeeded" style="left:61.85%;width:2%" title="c22: succeeded"></i><i class="s-succeeded" style="left:64.79%;width:2%" title="c23: succeeded"></i><i class="s-succeeded" style="left:67.71%;width:2%" title="c24: succeeded"></i><i class="s-succeeded" style="left:70.64%;width:2%" title="c25: succeeded"></i><i class="s-succeeded" style="left:73.55%;width:2%" title="c26: succeeded"></i><i class="s-succeeded" style="left:76.48%;width:2%" title="c27: succeeded"></i><i class="s-succeeded" style="left:79.41%;width:2%" title="c28: succeeded"></i><i class="s-succeeded" style="left:82.35%;width:2%" title="c29: succeeded"></i><i class="s-succeeded" style="left:85.26%;width:2%" title="c30: succeeded"></i><i class="s-succeeded" style="left:88.18%;width:2%" title="c31: succeeded"></i><i class="s-succeeded" style="left:91.09%;width:2%" title="c32: succeeded"></i><i class="s-succeeded" style="left:93.97%;width:2%" title="c33: succeeded"></i><i class="s-succeeded" style="left:96.89%;width:2%" title="c34: succeeded"></i><i class="s-succeeded" style="left:98%;width:2%" title="c35: succeeded"></i></span><span class="lres mono">3 flaky · 1 bug</span></summary><div class="ldetail"><p>Sorts tests into stable, flaky and broken, then the triage agent names the cause of each failure.</p><p><strong>Who:</strong> classifier: sorts tests into stable, flaky and broken from the reruns; triage-agent: reads the classify excerpts and names each failure&#39;s cause</p><p><strong>Check:</strong> Finished in 35 of 35 cycles. 10 tests: 6 stable, 3 flaky, 1 broken.</p></div></details>
+<details class="lane"><summary><span class="ln"><b class="sq">4</b><span class="lname">Plan + apply fixes</span><span class="who">fix-planner, fixer</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2%" title="c1: succeeded"></i><i class="s-succeeded" style="left:3.02%;width:2%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.1%;width:2%" title="c3: succeeded"></i><i class="s-succeeded" style="left:9.14%;width:2%" title="c4: succeeded"></i><i class="s-succeeded" style="left:12.06%;width:2%" title="c5: succeeded"></i><i class="s-succeeded" style="left:14.99%;width:2%" title="c6: succeeded"></i><i class="s-succeeded" style="left:17.93%;width:2%" title="c7: succeeded"></i><i class="s-succeeded" style="left:20.87%;width:2%" title="c8: succeeded"></i><i class="s-succeeded" style="left:23.78%;width:2%" title="c9: succeeded"></i><i class="s-succeeded" style="left:26.77%;width:2%" title="c10: succeeded"></i><i class="s-succeeded" style="left:29.7%;width:2%" title="c11: succeeded"></i><i class="s-succeeded" style="left:32.64%;width:2%" title="c12: succeeded"></i><i class="s-succeeded" style="left:35.57%;width:2%" title="c13: succeeded"></i><i class="s-succeeded" style="left:38.51%;width:2%" title="c14: succeeded"></i><i class="s-succeeded" style="left:41.43%;width:2%" title="c15: succeeded"></i><i class="s-succeeded" style="left:44.35%;width:2%" title="c16: succeeded"></i><i class="s-succeeded" style="left:47.28%;width:2%" title="c17: succeeded"></i><i class="s-succeeded" style="left:50.21%;width:2%" title="c18: succeeded"></i><i class="s-succeeded" style="left:53.14%;width:2%" title="c19: succeeded"></i><i class="s-succeeded" style="left:56.04%;width:2%" title="c20: succeeded"></i><i class="s-succeeded" style="left:58.94%;width:2%" title="c21: succeeded"></i><i class="s-succeeded" style="left:61.85%;width:2%" title="c22: succeeded"></i><i class="s-succeeded" style="left:64.79%;width:2%" title="c23: succeeded"></i><i class="s-succeeded" style="left:67.71%;width:2%" title="c24: succeeded"></i><i class="s-succeeded" style="left:70.64%;width:2%" title="c25: succeeded"></i><i class="s-succeeded" style="left:73.55%;width:2%" title="c26: succeeded"></i><i class="s-succeeded" style="left:76.48%;width:2%" title="c27: succeeded"></i><i class="s-succeeded" style="left:79.41%;width:2%" title="c28: succeeded"></i><i class="s-succeeded" style="left:82.35%;width:2%" title="c29: succeeded"></i><i class="s-succeeded" style="left:85.26%;width:2%" title="c30: succeeded"></i><i class="s-succeeded" style="left:88.18%;width:2%" title="c31: succeeded"></i><i class="s-succeeded" style="left:91.09%;width:2%" title="c32: succeeded"></i><i class="s-succeeded" style="left:93.97%;width:2%" title="c33: succeeded"></i><i class="s-succeeded" style="left:96.89%;width:2%" title="c34: succeeded"></i><i class="s-succeeded" style="left:98%;width:2%" title="c35: succeeded"></i></span><span class="lres mono">3 branches</span></summary><div class="ldetail"><p>Turns each cause into a fix plan and applies it once, on its own nightshift branch. Real bugs are only reported.</p><p><strong>Who:</strong> fix-planner: turns the diagnosis (or heuristics) into fix plans with stable fix keys; fixer: applies each fix on its own nightshift branch, once</p><p><strong>Check:</strong> Finished in 35 of 35 cycles. 1 skipped (real bugs are only reported).</p></div></details>
+<details class="lane"><summary><span class="ln"><b class="sq">5</b><span class="lname">Verify</span><span class="who">rerunner</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2%" title="c1: succeeded"></i><i class="s-succeeded" style="left:3.02%;width:2%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.1%;width:2%" title="c3: succeeded"></i><i class="s-succeeded" style="left:9.14%;width:2%" title="c4: succeeded"></i><i class="s-succeeded" style="left:12.06%;width:2%" title="c5: succeeded"></i><i class="s-succeeded" style="left:14.99%;width:2%" title="c6: succeeded"></i><i class="s-succeeded" style="left:17.93%;width:2%" title="c7: succeeded"></i><i class="s-succeeded" style="left:20.87%;width:2%" title="c8: succeeded"></i><i class="s-succeeded" style="left:23.78%;width:2%" title="c9: succeeded"></i><i class="s-succeeded" style="left:26.77%;width:2%" title="c10: succeeded"></i><i class="s-succeeded" style="left:29.7%;width:2%" title="c11: succeeded"></i><i class="s-succeeded" style="left:32.64%;width:2%" title="c12: succeeded"></i><i class="s-succeeded" style="left:35.57%;width:2%" title="c13: succeeded"></i><i class="s-succeeded" style="left:38.51%;width:2%" title="c14: succeeded"></i><i class="s-succeeded" style="left:41.43%;width:2%" title="c15: succeeded"></i><i class="s-succeeded" style="left:44.35%;width:2%" title="c16: succeeded"></i><i class="s-succeeded" style="left:47.28%;width:2%" title="c17: succeeded"></i><i class="s-succeeded" style="left:50.21%;width:2%" title="c18: succeeded"></i><i class="s-succeeded" style="left:53.14%;width:2%" title="c19: succeeded"></i><i class="s-succeeded" style="left:56.04%;width:2%" title="c20: succeeded"></i><i class="s-succeeded" style="left:58.94%;width:2%" title="c21: succeeded"></i><i class="s-succeeded" style="left:61.85%;width:2%" title="c22: succeeded"></i><i class="s-succeeded" style="left:64.79%;width:2%" title="c23: succeeded"></i><i class="s-succeeded" style="left:67.71%;width:2%" title="c24: succeeded"></i><i class="s-succeeded" style="left:70.64%;width:2%" title="c25: succeeded"></i><i class="s-succeeded" style="left:73.55%;width:2%" title="c26: succeeded"></i><i class="s-succeeded" style="left:76.48%;width:2%" title="c27: succeeded"></i><i class="s-succeeded" style="left:79.41%;width:2%" title="c28: succeeded"></i><i class="s-succeeded" style="left:82.35%;width:2%" title="c29: succeeded"></i><i class="s-succeeded" style="left:85.26%;width:2%" title="c30: succeeded"></i><i class="s-succeeded" style="left:88.18%;width:2%" title="c31: succeeded"></i><i class="s-succeeded" style="left:91.09%;width:2%" title="c32: succeeded"></i><i class="s-succeeded" style="left:93.97%;width:2%" title="c33: succeeded"></i><i class="s-succeeded" style="left:96.89%;width:2%" title="c34: succeeded"></i><i class="s-succeeded" style="left:98%;width:2%" title="c35: succeeded"></i></span><span class="lres mono">3 × 0/20</span></summary><div class="ldetail"><p>Reruns each applied fix on its branch and keeps or reverts it.</p><p><strong>Who:</strong> rerunner: reruns the suite (and each fix) many times and keeps the TAP files</p><p><strong>Check:</strong> Finished in 35 of 35 cycles. 3 kept, 0 reverted.</p></div></details>
+<details class="lane"><summary><span class="ln"><b class="sq">6</b><span class="lname">Report + brief</span><span class="who">report-writer, reporter-agent</span></span><span class="bar" aria-hidden="true"><i class="s-succeeded" style="left:0%;width:2%" title="c1: succeeded"></i><i class="s-succeeded" style="left:3.02%;width:2%" title="c2: succeeded"></i><i class="s-succeeded" style="left:6.1%;width:2%" title="c3: succeeded"></i><i class="s-succeeded" style="left:9.14%;width:2%" title="c4: succeeded"></i><i class="s-succeeded" style="left:12.06%;width:2%" title="c5: succeeded"></i><i class="s-succeeded" style="left:14.99%;width:2%" title="c6: succeeded"></i><i class="s-succeeded" style="left:17.93%;width:2%" title="c7: succeeded"></i><i class="s-succeeded" style="left:20.87%;width:2%" title="c8: succeeded"></i><i class="s-succeeded" style="left:23.78%;width:2%" title="c9: succeeded"></i><i class="s-succeeded" style="left:26.77%;width:2%" title="c10: succeeded"></i><i class="s-succeeded" style="left:29.7%;width:2%" title="c11: succeeded"></i><i class="s-succeeded" style="left:32.64%;width:2%" title="c12: succeeded"></i><i class="s-succeeded" style="left:35.57%;width:2%" title="c13: succeeded"></i><i class="s-succeeded" style="left:38.51%;width:2%" title="c14: succeeded"></i><i class="s-succeeded" style="left:41.43%;width:2%" title="c15: succeeded"></i><i class="s-succeeded" style="left:44.35%;width:2%" title="c16: succeeded"></i><i class="s-succeeded" style="left:47.28%;width:2%" title="c17: succeeded"></i><i class="s-succeeded" style="left:50.21%;width:2%" title="c18: succeeded"></i><i class="s-succeeded" style="left:53.14%;width:2%" title="c19: succeeded"></i><i class="s-succeeded" style="left:56.04%;width:2%" title="c20: succeeded"></i><i class="s-succeeded" style="left:58.94%;width:2%" title="c21: succeeded"></i><i class="s-succeeded" style="left:61.85%;width:2%" title="c22: succeeded"></i><i class="s-succeeded" style="left:64.79%;width:2%" title="c23: succeeded"></i><i class="s-succeeded" style="left:67.71%;width:2%" title="c24: succeeded"></i><i class="s-succeeded" style="left:70.64%;width:2%" title="c25: succeeded"></i><i class="s-succeeded" style="left:73.55%;width:2%" title="c26: succeeded"></i><i class="s-succeeded" style="left:76.48%;width:2%" title="c27: succeeded"></i><i class="s-succeeded" style="left:79.41%;width:2%" title="c28: succeeded"></i><i class="s-succeeded" style="left:82.35%;width:2%" title="c29: succeeded"></i><i class="s-succeeded" style="left:85.26%;width:2%" title="c30: succeeded"></i><i class="s-succeeded" style="left:88.18%;width:2%" title="c31: succeeded"></i><i class="s-succeeded" style="left:91.09%;width:2%" title="c32: succeeded"></i><i class="s-succeeded" style="left:93.97%;width:2%" title="c33: succeeded"></i><i class="s-succeeded" style="left:96.89%;width:2%" title="c34: succeeded"></i><i class="s-succeeded" style="left:98%;width:2%" title="c35: succeeded"></i></span><span class="lres mono">this page</span></summary><div class="ldetail"><p>Writes the cycle report and this morning report; the reporter agent writes the short brief.</p><p><strong>Who:</strong> report-writer: writes the cycle report and the morning report; reporter-agent: writes the morning brief a human reads first</p><p><strong>Check:</strong> Finished in 35 of 35 cycles. Its numbers come from ledger.jsonl, history.json and shift.json.</p></div></details>
+
+</div>
+<div class="axis mono" aria-hidden="true"><span></span><span class="track"><span style="left:0%">14:49</span><span style="left:19.07%">16:00</span><span style="left:35.23%">17:00</span><span style="left:51.38%">18:00</span><span style="left:67.54%">19:00</span><span style="left:83.7%">20:00</span><span style="left:100%">21:00 UTC</span></span><span></span></div>
+<p class="legend"><span><i class="s-succeeded"></i>succeeded 35</span><span><i class="s-waiting"></i>waiting or cut off 0</span><span><i class="s-failed"></i>failed 0</span></p>
+</section>
+<div class="bottom">
+<section class="cards"><h2 class="narrow">What got done</h2><div class="grid"><details class="card" id="card-flaky"><summary><span class="ctitle">Flaky tests fixed</span><b class="cval tone-ok">3</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li><code>test/flaky-random.test.js &gt; a small order stays under the small-order limit</code> · flaky 29% (204/700) · <code>nightshift/night-2026-12-22-2019/flaky-random-random</code> · 0 fails in 20 reruns</li><li><code>test/flaky-shared-state.test.js &gt; visit counter &gt; counts the second visit</code> · flaky 37% (257/700) · <code>nightshift/night-2026-12-22-2019/flaky-shared-state-shared-state</code> · 0 fails in 20 reruns</li><li><code>test/flaky-timing.test.js &gt; slug job finishes before the timeout</code> · flaky 42% (291/700) · <code>nightshift/night-2026-12-22-2019/flaky-timing-timing</code> · 0 fails in 20 reruns</li></ul></dd><dt>Who</dt><dd>classifier and triage-agent found the cause; fix-planner and fixer made the branch; rerunner verified it.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter">GitHub repository</a></dd><dt>Checked</dt><dd>Each kept fix was rerun on its branch: 3 × 0/20.</dd></dl></details>
+<details class="card" id="card-bugs"><summary><span class="ctitle">Real bugs found</span><b class="cval tone-stop">1</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li><code>test/broken-always.test.js &gt; bulkDiscount applies at exactly the bulk threshold</code>: <code>Expected values to be strictly equal: / 0 !== 0.1</code> · look at <code>src/cart.js:19</code></li></ul></dd><dt>Who</dt><dd>classifier (the test fails every run); the crew only reports real bugs, it never fixes them.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter">GitHub repository</a></dd><dt>Checked</dt><dd>Failed 700 of 700 runs.</dd></dl></details>
+<details class="card" id="card-runs"><summary><span class="ctitle">Test runs</span><b class="cval tone-muted">7,000</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li>10 tests over 35 cycles: 6 stable, 3 flaky, 1 broken.</li></ul></dd><dt>Who</dt><dd>rerunner, in a disposable copy of the suite.</dd><dt>Link</dt><dd><a href="https://github.com/Priya-MRN/flaky-test-hunter">GitHub repository</a></dd><dt>Checked</dt><dd>0 infrastructure errors (runs that gave no test results, not counted as failures).</dd></dl></details>
+<details class="card" id="card-sonar"><summary><span class="ctitle">SonarQube quality gate</span><b class="cval tone-ok">Passed</b><span class="more">See the details</span></summary><dl><dt>What</dt><dd><ul><li>The SonarQube Cloud quality gate of the main branch.</li></ul></dd><dt>Who</dt><dd>SonarQube Cloud; read by npm run sonar:status.</dd><dt>Link</dt><dd><a href="https://sonarcloud.io/summary/overall?id=Priya-MRN_flaky-test-hunter">SonarQube Cloud</a></dd><dt>Checked</dt><dd>Checked 2026-12-22T21:14:03.405Z.</dd></dl></details></div></section>
+<section class="trust">
+<h2>Can you trust it?</h2>
+<ul class="rows"><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>SonarQube gate</span><b class="tone-ok">Passed</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Pull-the-plug test</span><b class="tone-ok">Passed, resumed at superstep 5 (plug-20261222-201532)</b></li><li><span class="mark tone-ok" aria-hidden="true">✓</span><span>Cycles</span><b class="tone-ok">35/35 done, 0 failed</b></li></ul>
+<div class="notproven"><h3>Not proven</h3><ul><li>20 clean reruns make a fix likely, not certain.</li><li>Review every branch before merging.</li></ul></div>
+<details class="brief"><summary>The 5-line brief (reporter-agent, local model)</summary><p>Written by the reporter-agent (local model), then checked by completeBrief, which adds any flaky test it left out.</p><blockquote>Here is the morning brief:<br>10 tests ran in the latest cycle.<br>Flaky tests are test/flaky-random.test.js, test/flaky-shared-state.test.js, and test/flaky-timing.test.js.<br>The test/broken-always.test.js needs a human review.<br>Three fixes are verified, but none are awaiting verification or have been reverted.<br>Start by triaging the flaky tests.</blockquote></details>
+</section>
+</div>
+<footer><p>Every number comes from <code>ledger.jsonl</code>, <code>history.json</code> and <code>shift.json</code>. Built with Tirion, runs on Omega. — the night crew · <a href="https://github.com/Priya-MRN/flaky-test-hunter">GitHub repository</a></p></footer>
+</main>
+</body>
+</html>
