@@ -192,9 +192,9 @@ git -C .nightshift-work\plug\sample-target log --all --reflog --grep "Fix-Key" -
 
 ## 6-hour proof (real runs)
 
-Two real shifts on this machine against `sample-target/`, exported with `npm run proof:export -- --night <id>`. Each
+Three real shifts on this machine against `sample-target/`, exported with `npm run proof:export -- --night <id>`. Each
 `evidence/<night>/` folder holds byte-for-byte copies of `shift.json`, `ledger.jsonl`, `history.json` and the morning
-report, plus `shift-events.jsonl`: the `heartbeat`, `shift.*`, `cycle.ended` and `report.*` lines of the 22 MB / 16 MB
+report, plus `shift-events.jsonl`: the `heartbeat`, `shift.*`, `cycle.ended` and `report.*` lines of the 22 MB / 16 MB / 23 MB
 `shift.log.jsonl`, unedited and in order. `SHA256SUMS` covers those files and the full logs, which stay local.
 `proof.md` holds the numbers, computed from the files. Times are UTC.
 
@@ -206,6 +206,7 @@ digits, `.`, `_`, `-`, no `..`). Set `FTH_RUNS_DIR` to read another runs folder,
 |---|---|---|---|---|---|---|---|
 | [`night-2026-12-21-0908`](evidence/night-2026-12-21-0908/) | `93cb504` | 12-21 03:38:32 | 12-21 09:53:45 (`shift.done`) | 6 h 14 m | 375 | 31: 30 succeeded, 1 `waiting` (c31, drained at the deadline), 0 failed | Full 6-hour shift |
 | [`night-2026-12-21-1800`](evidence/night-2026-12-21-1800/) | `b73aa22` | 12-21 12:30:52 | 12-21 16:55:57 (last heartbeat); `shift.done` 12-22 06:17:28 | 4 h 24 m | 269 | 24/24 succeeded | Power-off, then a real resume |
+| [`night-2026-12-22-2019`](evidence/night-2026-12-22-2019/) | `94b5e02` | 12-22 14:49:10 | 12-22 21:00:32 (`shift.done`, before the 21:04:10 deadline) | 6 h 10 m | 371 | 35: 35 succeeded, 0 failed | Full 6-hour shift on the final code |
 
 Run 2 is **not** a second 6-hour run. The PC was shut down at 16:56 (Windows event 1074, power off by the user). On
 12-22 the same command restarted the same night: `shift.started` with `resumed: true`, then `shift.done`, and no new
@@ -215,7 +216,7 @@ Verify it yourself:
 
 ```sh
 cd evidence/night-2026-12-21-0908 && sha256sum -c --ignore-missing SHA256SUMS
-grep -c '"kind":"heartbeat"' ../*/shift-events.jsonl   # 375 and 269
+grep -c '"kind":"heartbeat"' ../*/shift-events.jsonl   # 375, 269 and 371
 cat proof.md   # computed facts; the full-log hashes are in SHA256SUMS
 ```
 
